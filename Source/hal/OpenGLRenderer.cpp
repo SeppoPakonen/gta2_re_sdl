@@ -114,6 +114,10 @@ constexpr GLenum GL_FRAMEBUFFER_BINDING = 0x8CA6;
 constexpr GLenum GL_VIEWPORT = 0x0BA2;
 constexpr GLenum GL_SCISSOR_TEST = 0x0C11;
 constexpr GLenum GL_COLOR_WRITEMASK = 0x0C23;
+constexpr GLenum GL_BLEND_SRC = 0x0BE0;
+constexpr GLenum GL_BLEND_DST = 0x0BE1;
+constexpr GLenum GL_TEXTURE_BINDING_2D = 0x8069;
+constexpr GLenum GL_CURRENT_PROGRAM = 0x8B8D;
 
 // GL entry points (resolved at runtime).
 struct GLFunctions {
@@ -154,6 +158,7 @@ struct GLFunctions {
     GLint (*glGetUniformLocation)(GLuint, const GLchar*);
     GLint (*glGetAttribLocation)(GLuint, const GLchar*);
     void (*glUniform1i)(GLint, GLint);
+    void (*glUniform1f)(GLint, GLfloat);
     void (*glUniformMatrix4fv)(GLint, GLsizei, GLboolean, const GLfloat*);
 
     void (*glDrawArrays)(GLenum, GLint, GLsizei);
@@ -226,6 +231,7 @@ const char* const kFragmentShaderSrc =
     "uniform sampler2D u_texture;\n"
     "uniform int u_useTexture;\n"
     "uniform int u_blendMode;\n"
+    "uniform float u_ambient;\n"
     "void main() {\n"
     "    vec4 texColor = (u_useTexture != 0) ? texture2D(u_texture, v_texCoord) : vec4(1.0);\n"
     "    vec4 finalColor;\n"
@@ -245,6 +251,7 @@ const char* const kFragmentShaderSrc =
     "        finalColor = vec4(texColor.rgb * v_color.rgb, texColor.a);\n"
     "        if (finalColor.a < 0.05) discard;\n"
     "    }\n"
+    "    finalColor.rgb *= clamp(u_ambient, 0.0, 1.0);\n"
     "    gl_FragColor = finalColor;\n"
     "}\n";
 
@@ -289,6 +296,7 @@ bool LoadAllGL() {
     LoadProc(g_gl.glGetUniformLocation, "glGetUniformLocation");
     LoadProc(g_gl.glGetAttribLocation, "glGetAttribLocation");
     LoadProc(g_gl.glUniform1i, "glUniform1i");
+    LoadProc(g_gl.glUniform1f, "glUniform1f");
     LoadProc(g_gl.glUniformMatrix4fv, "glUniformMatrix4fv");
 
     LoadProc(g_gl.glDrawArrays, "glDrawArrays");
@@ -372,6 +380,7 @@ bool OpenGLRenderer::Initialize(IWindowSystem* pWindow) {
     mTextureUniform = g_gl.glGetUniformLocation(mProgram, "u_texture");
     mUseTextureUniform = g_gl.glGetUniformLocation(mProgram, "u_useTexture");
     mBlendModeUniform = g_gl.glGetUniformLocation(mProgram, "u_blendMode");
+    mAmbientLoc = g_gl.glGetUniformLocation(mProgram, "u_ambient");
 
     g_gl.glGenBuffers(1, &mVbo);
 
@@ -395,6 +404,10 @@ void OpenGLRenderer::Shutdown() {
     if (mVbo) {
         g_gl.glDeleteBuffers(1, &mVbo);
         mVbo = 0;
+    }
+    if (mLightTex) {
+        g_gl.glDeleteTextures(1, &mLightTex);
+        mLightTex = 0;
     }
     if (mProgram) {
         g_gl.glDeleteProgram(mProgram);
@@ -593,6 +606,10 @@ void OpenGLRenderer::DrawPrimitive(const HalVertex* verts, int count, unsigned i
         g_gl.glDisable(GL_BLEND);
     }
 
+    if (mAmbientLoc >= 0) {
+        g_gl.glUniform1f(mAmbientLoc, mAmbient);
+    }
+
     g_gl.glBindBuffer(GL_ARRAY_BUFFER, mVbo);
     g_gl.glBufferData(GL_ARRAY_BUFFER,
                       static_cast<GLsizeiptr>(count) * static_cast<GLsizeiptr>(sizeof(HalVertex)),
@@ -618,6 +635,111 @@ void OpenGLRenderer::DrawQuad(const HalVertex* verts, TextureHandle texture, u32
 
 void OpenGLRenderer::DrawTriangle(const HalVertex* verts, TextureHandle texture, u32 flags, u32 /*diffuseColor*/) {
     DrawPrimitive(verts, 3, GL_TRIANGLES, texture, flags);
+}
+
+void OpenGLRenderer::SetAmbient(f32 ambient) {
+    mAmbient = ambient < 0.0f ? 0.0f : (ambient > 1.0f ? 1.0f : ambient);
+}
+
+void OpenGLRenderer::DrawLights(const HalLight* lights, size_t count) {
+    if (!mReady || !lights || count == 0) {
+        return;
+    }
+
+    // Lazily create the procedural radial falloff texture once: white RGB, alpha =
+    // max(0, 1 - dist/radius)^1.5, sampled in the same pixel space as draw verts.
+    if (!mLightTex) {
+        const int texSize = 64;
+        const float radiusTex = texSize / 2.0f;
+        std::vector<u8> px(static_cast<size_t>(texSize) * texSize * 4);
+        for (int y = 0; y < texSize; ++y) {
+            for (int x = 0; x < texSize; ++x) {
+                const float dx = static_cast<float>(x) - radiusTex;
+                const float dy = static_cast<float>(y) - radiusTex;
+                const float dist = std::sqrt(dx * dx + dy * dy);
+                float a = 1.0f - dist / radiusTex;
+                if (a < 0.0f) a = 0.0f;
+                a = a * a * std::sqrt(a); // ^1.5
+                const u8 alpha = static_cast<u8>(a * 255.0f);
+                const size_t i = (static_cast<size_t>(y) * texSize + x) * 4;
+                px[i] = 255;
+                px[i + 1] = 255;
+                px[i + 2] = 255;
+                px[i + 3] = alpha;
+            }
+        }
+        g_gl.glGenTextures(1, &mLightTex);
+        g_gl.glBindTexture(GL_TEXTURE_2D, mLightTex);
+        g_gl.glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
+        g_gl.glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
+        g_gl.glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
+        g_gl.glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
+        g_gl.glPixelStorei(GL_UNPACK_ALIGNMENT, 1);
+        g_gl.glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA,
+                          texSize, texSize, 0, GL_RGBA, GL_UNSIGNED_BYTE, px.data());
+    }
+
+    // Save state the light pass mutates: blend enable/func, bound texture, program.
+    GLboolean blendEnabled = g_gl.glIsEnabled ? g_gl.glIsEnabled(GL_BLEND) : 0;
+    GLint blendSrc = 0, blendDst = 0, boundTex = 0, curProg = 0;
+    if (g_gl.glGetIntegerv) {
+        g_gl.glGetIntegerv(GL_BLEND_SRC, &blendSrc);
+        g_gl.glGetIntegerv(GL_BLEND_DST, &blendDst);
+        g_gl.glGetIntegerv(GL_TEXTURE_BINDING_2D, &boundTex);
+        g_gl.glGetIntegerv(GL_CURRENT_PROGRAM, &curProg);
+    }
+
+    g_gl.glUseProgram(mProgram);
+    g_gl.glActiveTexture(GL_TEXTURE0);
+    g_gl.glBindTexture(GL_TEXTURE_2D, mLightTex);
+    if (mUseTextureUniform >= 0) g_gl.glUniform1i(mUseTextureUniform, 1);
+    if (mBlendModeUniform >= 0) g_gl.glUniform1i(mBlendModeUniform, 3); // tex.a * vertex.a -> radial falloff applies
+    if (mAmbientLoc >= 0) g_gl.glUniform1f(mAmbientLoc, 1.0f); // lights add on top of the scene
+    g_gl.glEnable(GL_BLEND);
+    g_gl.glBlendFunc(GL_SRC_ALPHA, GL_ONE);
+
+    const GLsizei stride = static_cast<GLsizei>(sizeof(HalVertex));
+    g_gl.glBindBuffer(GL_ARRAY_BUFFER, mVbo);
+    g_gl.glEnableVertexAttribArray(static_cast<GLuint>(mPositionAttrib));
+    g_gl.glVertexAttribPointer(static_cast<GLuint>(mPositionAttrib), 4, GL_FLOAT, 0, stride,
+                               reinterpret_cast<const void*>(0));
+    g_gl.glEnableVertexAttribArray(static_cast<GLuint>(mColorAttrib));
+    g_gl.glVertexAttribPointer(static_cast<GLuint>(mColorAttrib), 4, GL_UNSIGNED_BYTE, 1, stride,
+                               reinterpret_cast<const void*>(offsetof(HalVertex, diff)));
+    g_gl.glEnableVertexAttribArray(static_cast<GLuint>(mTexCoordAttrib));
+    g_gl.glVertexAttribPointer(static_cast<GLuint>(mTexCoordAttrib), 2, GL_FLOAT, 0, stride,
+                               reinterpret_cast<const void*>(offsetof(HalVertex, u)));
+
+    for (size_t i = 0; i < count; ++i) {
+        const HalLight& light = lights[i];
+        if (light.radius <= 0.0f) {
+            continue;
+        }
+        const f32 intensity = light.intensity < 0.0f ? 0.0f : (light.intensity > 1.0f ? 1.0f : light.intensity);
+        const u32 diff = (static_cast<u32>(intensity * 255.0f) << 24) | (light.argb & 0x00FFFFFFu);
+        const f32 r = light.radius;
+        HalVertex verts[4] = {
+            {light.x - r, light.y - r, 0.0f, 1.0f, diff, 0, 0.0f, 0.0f},
+            {light.x + r, light.y - r, 0.0f, 1.0f, diff, 0, 1.0f, 0.0f},
+            {light.x + r, light.y + r, 0.0f, 1.0f, diff, 0, 1.0f, 1.0f},
+            {light.x - r, light.y + r, 0.0f, 1.0f, diff, 0, 0.0f, 1.0f},
+        };
+        g_gl.glBufferData(GL_ARRAY_BUFFER, sizeof(verts), verts, GL_DYNAMIC_DRAW);
+        g_gl.glDrawArrays(GL_TRIANGLE_FAN, 0, 4);
+    }
+
+    // Restore state so subsequent HUD/frontend draws are unaffected.
+    g_gl.glBlendFunc(static_cast<GLenum>(blendSrc), static_cast<GLenum>(blendDst));
+    if (blendEnabled) {
+        g_gl.glEnable(GL_BLEND);
+    } else {
+        g_gl.glDisable(GL_BLEND);
+    }
+    g_gl.glBindTexture(GL_TEXTURE_2D, static_cast<GLuint>(boundTex));
+    g_gl.glUseProgram(static_cast<GLuint>(curProg));
+    if (mUseTextureUniform >= 0) g_gl.glUniform1i(mUseTextureUniform, 0);
+    if (mBlendModeUniform >= 0) g_gl.glUniform1i(mBlendModeUniform, 0);
+    if (mAmbientLoc >= 0) g_gl.glUniform1f(mAmbientLoc, mAmbient);
 }
 
 static void CheckTextureDiagnostics(TextureHandle handle, u16 width, u16 height, u8 bpp, const void* pixels, size_t pixelCount, const char* op) {

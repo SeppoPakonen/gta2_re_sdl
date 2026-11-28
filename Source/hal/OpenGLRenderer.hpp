@@ -25,6 +25,9 @@ public:
     void DrawTriangle(const HalVertex* verts, TextureHandle texture, u32 flags, u32 diffuseColor) override;
     void DrawQuad(const HalVertex* verts, TextureHandle texture, u32 flags, u32 diffuseColor) override;
 
+    void SetAmbient(f32 ambient) override;
+    void DrawLights(const HalLight* lights, size_t count) override;
+
     TextureHandle RegisterTexture(const TextureDesc& desc) override;
     void UpdateTexture(TextureHandle handle, const void* pPixels, const u16* pPalette,
                        const u32* pPaletteRGBA = nullptr, u16 width = 0, u16 height = 0) override;
@@ -54,8 +57,11 @@ private:
     int mTextureUniform = -1;
     int mUseTextureUniform = -1;
     int mBlendModeUniform = -1;
+    int mAmbientLoc = -1;
+    f32 mAmbient = 1.0f;
 
     unsigned int mVbo = 0;
+    unsigned int mLightTex = 0;
 
     struct TexInfo {
         unsigned int glId = 0;

@@ -24,6 +24,14 @@ struct HalVertex {
     f32 u, v;       // Normalized texture coordinates
 };
 
+// Screen-space dynamic light (already projected by the caller).
+struct HalLight {
+    f32 x, y;       // centre in screen pixels
+    f32 radius;     // radius in screen pixels
+    u32 argb;       // light colour (0x00RRGGBB)
+    f32 intensity;  // 0..1
+};
+
 // 2D display mode description
 struct DisplayMode {
     s32 width;

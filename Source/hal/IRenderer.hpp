@@ -31,6 +31,11 @@ public:
     virtual void SetPalette(TextureHandle texture, const u16* pPalette, const u32* pPaletteRGBA = nullptr) = 0;
     virtual void SetGamma(f32 gamma) = 0;
 
+    // Dynamic lighting (ambient level + additive screen-space lights).
+    // Default no-ops so backends without lighting still compile.
+    virtual void SetAmbient(f32 ambient) { (void)ambient; }
+    virtual void DrawLights(const HalLight* lights, size_t count) { (void)lights; (void)count; }
+
     virtual bool CaptureScreenshot(const char* ppmPath) { (void)ppmPath; return false; }
 };
 

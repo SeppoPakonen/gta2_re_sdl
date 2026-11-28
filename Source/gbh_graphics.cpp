@@ -10,6 +10,8 @@
 #include "hal/HalContext.hpp"
 #include "hal/IRenderer.hpp"
 #include "gtx_0x106C.hpp"
+#include "fix16.hpp"
+#include "Camera.hpp"
 #include <cstdint>
 #include <cstddef>
 #include <cstring>
@@ -19,6 +21,9 @@ using gta2::hal::s32;
 using gta2::hal::u8;
 using gta2::hal::u16;
 using gta2::hal::u32;
+using gta2::hal::f32;
+
+EXTERN_GLOBAL(Camera*, gViewCamera_676978);
 
 // Layout-compatible mirrors of the legacy gbh types (see d3ddll.hpp).
 // STexture and Vert are defined in gbh_graphics.hpp.
@@ -75,6 +80,14 @@ static std::vector<u16> sBridgeImageWidths;
 static std::vector<u16> sBridgeImageHeights;
 static std::vector<bool> sBridgeImageLoaded;
 static s32 sNextBridgeImageIdx = 1;
+
+// Dynamic lighting state
+static f32 gGbhAmbient = 1.0f;
+static std::vector<SLight> gGbhWorldLights;
+static f32 gGbhCamMinX = 0.0f;
+static f32 gGbhCamMinY = 0.0f;
+static f32 gGbhCamMaxX = 0.0f;
+static f32 gGbhCamMaxY = 0.0f;
 
 static void Dummy_NoOp() {}
 static s32  Dummy_Zero() { return 0; }
@@ -418,7 +431,52 @@ static void Bridge_gbh_BeginScene() {
 
 static void Bridge_gbh_EndScene() {
     gta2::hal::IRenderer* pRenderer = gta2::hal::GetHal().pRenderer;
-    if (pRenderer) pRenderer->EndScene();
+    if (!pRenderer) return;
+
+    if (!gGbhWorldLights.empty() && gViewCamera_676978) {
+        std::vector<gta2::hal::HalLight> halLights;
+        halLights.reserve(gGbhWorldLights.size());
+
+        Camera* pCam = gViewCamera_676978;
+        f32 camX = pCam->field_98_cur_pos.field_0_x.ToFloat();
+        f32 camY = pCam->field_98_cur_pos.field_4_y.ToFloat();
+        f32 camZ = pCam->field_98_cur_pos.field_8_z.ToFloat();
+        f32 screenScaleX = pCam->field_60_screen_scale.x.ToFloat();
+        f32 screenCenterX = static_cast<f32>(pCam->field_70_screen_px_center_x);
+        f32 screenCenterY = static_cast<f32>(pCam->field_74_screen_px_center_y);
+
+        for (const SLight& wl : gGbhWorldLights) {
+            f32 wx = wl.field_4_x;
+            f32 wy = wl.field_8_y;
+            f32 wz = wl.field_C_z;
+
+            f32 rx = wx - camX;
+            f32 ry = wy - camY;
+            f32 invZ = 1.0f / (camZ + (8.0f - wz));
+            f32 sx = rx * screenScaleX * invZ + screenCenterX;
+            f32 sy = ry * screenScaleX * invZ + screenCenterY;
+
+            u32 intensityByte = wl.field_0 & 0xFF;
+            u32 radiusByte = (wl.field_0 >> 8) & 0xFF;
+            f32 worldRadius = radiusByte / 32.0f;
+            f32 screenRadius = worldRadius * screenScaleX * invZ;
+
+            gta2::hal::HalLight hl;
+            hl.x = sx;
+            hl.y = sy;
+            hl.radius = screenRadius;
+            hl.argb = wl.field_10_colour & 0x00FFFFFF;
+            hl.intensity = intensityByte / 255.0f;
+            halLights.push_back(hl);
+        }
+
+        if (!halLights.empty()) {
+            pRenderer->DrawLights(halLights.data(), halLights.size());
+        }
+        gGbhWorldLights.clear();
+    }
+
+    pRenderer->EndScene();
 }
 
 static void Bridge_gbh_SetWindow(float left, float top, float right, float bottom) {
@@ -427,6 +485,31 @@ static void Bridge_gbh_SetWindow(float left, float top, float right, float botto
         pRenderer->SetViewport(static_cast<s32>(left), static_cast<s32>(top),
                                static_cast<s32>(right - left), static_cast<s32>(bottom - top));
     }
+}
+
+static void Bridge_gbh_SetAmbient(f32 ambient) {
+    gGbhAmbient = ambient;
+    gta2::hal::IRenderer* pRenderer = gta2::hal::GetHal().pRenderer;
+    if (pRenderer) pRenderer->SetAmbient(ambient);
+}
+
+static void Bridge_gbh_ResetLights() {
+    gGbhWorldLights.clear();
+}
+
+static s32 Bridge_gbh_SetCamera(f32 minx, f32 miny, f32 maxx, f32 maxy) {
+    gGbhCamMinX = minx;
+    gGbhCamMinY = miny;
+    gGbhCamMaxX = maxx;
+    gGbhCamMaxY = maxy;
+    return 0;
+}
+
+static s32 Bridge_gbh_AddLight(SLight* pLight) {
+    if (pLight) {
+        gGbhWorldLights.push_back(*pLight);
+    }
+    return 0;
 }
 
 struct BridgePalette {
@@ -621,10 +704,10 @@ void GBH_GraphicsInit_Modern() {
     pgbh_SetColourDepth   = reinterpret_cast<T_gbh_SetColourDepth>(Dummy_Zero);
     pgbh_Plot             = reinterpret_cast<T_gbh_Plot>(Dummy_NoOp);
     pgbh_ConvertColour    = reinterpret_cast<T_gbh_ConvertColour>(Dummy_Zero);
-    pgbh_SetCamera        = reinterpret_cast<T_gbh_SetCamera>(Dummy_NoOp);
-    pgbh_ResetLights      = reinterpret_cast<T_gbh_ResetLights>(Dummy_NoOp);
-    pgbh_AddLight         = reinterpret_cast<T_gbh_AddLight>(Dummy_Zero);
-    pgbh_SetAmbient       = reinterpret_cast<T_gbh_SetAmbient>(Dummy_NoOp);
+    pgbh_SetCamera        = reinterpret_cast<T_gbh_SetCamera>(Bridge_gbh_SetCamera);
+    pgbh_ResetLights      = reinterpret_cast<T_gbh_ResetLights>(Bridge_gbh_ResetLights);
+    pgbh_AddLight         = reinterpret_cast<T_gbh_AddLight>(Bridge_gbh_AddLight);
+    pgbh_SetAmbient       = reinterpret_cast<T_gbh_SetAmbient>(Bridge_gbh_SetAmbient);
     pgbh_GetUsedCache     = reinterpret_cast<T_gbh_GetUsedCache>(Dummy_Zero);
     pgbh_RegisterPalette  = reinterpret_cast<T_gbh_RegisterPalette>(Dummy_Zero);
     pgbh_FreePalette      = reinterpret_cast<T_gbh_FreePalette>(Dummy_NoOp);
