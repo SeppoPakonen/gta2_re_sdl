@@ -30,6 +30,7 @@
 #include <string>
 
 namespace gta2 { extern bool gSkipIntro_Requested; }
+namespace gta2 { extern bool gNoon_Requested; extern bool gDusk_Requested; }
 
 // Game loop state global definitions.
 DEFINE_GLOBAL(u32, gMatchStartTime_6F5A28, 0x6F5A28);
@@ -158,6 +159,31 @@ void Draw_4DA7B0() {
 }
 
 void GameLoop_Initialize() {
+    // The original Init_FrameRateLightingAndExplodingScores_5D8EB0 (winmain.cpp,
+    // not built in the SDL runtime) reads the "lighting" screen setting and
+    // enables dynamic lighting. Without it gLighting stays 0 ("noon"). Default
+    // to dusk (lighting on) to match GTA2 Manager's default; a registry/ini
+    // "lighting"=0 still selects noon. --noon / --dusk override the setting.
+    {
+        EXTERN_GLOBAL(char_type, gLighting_626A09);
+        EXTERN_GLOBAL(u32, gLightingDrawFlag_7068F4);
+        bool lighting;
+        if (gta2::gNoon_Requested) {
+            lighting = false;
+        } else if (gta2::gDusk_Requested) {
+            lighting = true;
+        } else {
+            lighting = gRegistry_6FF968.Get_Screen_Setting_5870D0("lighting", 1) != 0;
+        }
+        if (lighting) {
+            gLighting_626A09 = 1;
+            gLightingDrawFlag_7068F4 = 0x8000;
+        } else {
+            gLighting_626A09 = 0;
+            gLightingDrawFlag_7068F4 = 0;
+        }
+    }
+
     gRoot_sound_66B038.Init_40EF80();
     KeyboardLayout::create_4D5F50();
     PlyDat::Create_56C2C0();

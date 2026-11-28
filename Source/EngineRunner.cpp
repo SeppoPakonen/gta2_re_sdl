@@ -22,6 +22,10 @@ namespace gta2 {
 // straight to the start menu instead of playing the intro movie.
 bool gSkipIntro_Requested = false;
 
+// Set by --noon / --dusk; override the "lighting" screen setting (dusk default).
+bool gNoon_Requested = false;
+bool gDusk_Requested = false;
+
 bool EngineRunner::Initialize(int argc, char** argv) {
     auto& ctx = hal::GetHal();
     if (ctx.pFileSystem) {
@@ -66,6 +70,12 @@ bool EngineRunner::Initialize(int argc, char** argv) {
             bReplayMode_6F5B71 = 1;
         } else if (arg == "--skipintro" || arg == "--skip-intro" || arg == "--no-intro") {
             gSkipIntro_Requested = true;
+        } else if (arg == "--noon") {
+            gNoon_Requested = true;
+            gDusk_Requested = false;
+        } else if (arg == "--dusk") {
+            gDusk_Requested = true;
+            gNoon_Requested = false;
         }
     }
 
