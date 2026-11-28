@@ -191,11 +191,12 @@ static DisasmResult DisassembleFile(const std::vector<u8>& data, std::ostream& o
         }
 
         // String table: 77536 is u16 tableSize, 77538 is 5118 bytes of entries
+        u16 table_size = ReadU16(data.data() + 77536);
         covered[77536] = true;
         covered[77537] = true;
         for (size_t b = 77538; b < 82656; ++b) covered[b] = true;
 
-        os << ".strtab 5118";
+        os << ".strtab " << table_size;
         for (size_t b = 77538; b < 82656; ++b) {
             char hbuf[4];
             snprintf(hbuf, sizeof(hbuf), " %02x", data[b]);
