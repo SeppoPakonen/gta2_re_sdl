@@ -66,3 +66,6 @@ crash_reports/
 
 # Build scratch (build_linux64.sh TMPDIR)
 tmp/
+
+# Proprietary game-derived output (extracted scripts, listings, pseudo-code). Never commit.
+proprietary/
