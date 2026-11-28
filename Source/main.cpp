@@ -1,4 +1,6 @@
 #include "EngineRunner.hpp"
+#include "ScriptDisasm.hpp"
+#include <string>
 
 #if defined(__ANDROID__) || defined(ANDROID)
     #if defined(GTA2_USE_SDL2)
@@ -21,7 +23,21 @@ static void EmscriptenLoop(void* arg) {
 }
 #endif
 
+namespace gta2 {
+int ScriptAsm_Main(int argc, char** argv);
+}
+
 int main(int argc, char** argv) {
+    for (int i = 1; i < argc; ++i) {
+        std::string arg = argv[i];
+        if (arg == "--extract-script") {
+            return gta2::ScriptDisasm_Main(argc, argv);
+        }
+        if (arg == "--assemble-script") {
+            return gta2::ScriptAsm_Main(argc, argv);
+        }
+    }
+
     gta2::EngineRunner runner;
     if (!runner.Initialize(argc, argv)) {
         return 1;

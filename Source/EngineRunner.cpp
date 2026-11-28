@@ -26,10 +26,10 @@ bool gSkipIntro_Requested = false;
 bool gNoon_Requested = false;
 bool gDusk_Requested = false;
 
-bool EngineRunner::Initialize(int argc, char** argv) {
+bool EngineRunner::SetupVfs() {
     auto& ctx = hal::GetHal();
     if (ctx.pFileSystem) {
-        ctx.pFileSystem->Shutdown();
+        return true;
     }
 
     static hal::VfsFileSystem vfs;
@@ -45,6 +45,12 @@ bool EngineRunner::Initialize(int argc, char** argv) {
         vfs.AddSearchRoot(defaultWine.c_str());
     }
     ctx.pFileSystem = &vfs;
+    return true;
+}
+
+bool EngineRunner::Initialize(int argc, char** argv) {
+    auto& ctx = hal::GetHal();
+    SetupVfs();
 
     static hal::SDLTimeSystem timeSys;
     static hal::SDLWindowSystem winSys;

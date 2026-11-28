@@ -9,6 +9,7 @@ class EngineRunner {
     int mMenuState = 0;
 
   public:
+    static bool SetupVfs();
     bool Initialize(int argc, char** argv);
     bool StepFrame(); // Returns false when the game exits
     void Shutdown();
