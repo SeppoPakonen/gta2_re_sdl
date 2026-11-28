@@ -16,7 +16,7 @@ namespace gta2::hal {
 struct VoiceChannel {
     bool active = false;
     SoundId soundId = kInvalidSoundId;
-    size_t cursor = 0;
+    double cursor = 0.0; // fractional source-frame position (for resampling/pitch)
     f32 volume = 1.0f;
     f32 pan = 0.0f; // -1.0 (left) to +1.0 (right)
     bool loop = false;

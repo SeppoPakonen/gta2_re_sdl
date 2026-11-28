@@ -278,8 +278,7 @@ void SDLAudioBackend::MixInto(uint8_t* stream, int len) {
     std::memset(stream, 0, len);
     int16_t* dst = reinterpret_cast<int16_t*>(stream);
 
-    // Device sample rate (SDL2 default 22050)
-    const s32 deviceRate = mDeviceSampleRate;
+    const f32 deviceRate = static_cast<f32>(mDeviceSampleRate > 0 ? mDeviceSampleRate : 22050);
 
     for (VoiceChannel& ch : mChannels) {
         if (!ch.active) continue;
@@ -289,101 +288,79 @@ void SDLAudioBackend::MixInto(uint8_t* stream, int len) {
             continue;
         }
         const LoadedSampleData& sample = it->second;
-        if (sample.pcm.empty() || sample.frames == 0) {
+        if (sample.pcm.empty() || sample.frames == 0 || sample.channels <= 0) {
             ch.active = false;
             continue;
         }
 
-        // Per-channel resampling: source sampleRate -> device rate.
-        // Playback speed factor = sourceRate / deviceRate.
-        // A sourceRate > deviceRate => faster playback (higher pitch).
-        // A sourceRate < deviceRate => slower playback (lower pitch).
-        const f32 sourceRate = static_cast<f32>(sample.sampleRate);
-        const f32 ratio = sourceRate / static_cast<f32>(deviceRate);
-        const size_t framesAvail = static_cast<size_t>(sample.frames) - ch.cursor;
-        if (framesAvail == 0) {
-            if (ch.loop) {
-                ch.cursor = 0;
-            } else {
-                ch.active = false;
-                continue;
-            }
-        }
+        const f64 frames = static_cast<f64>(sample.frames);
+        const f32 pitch = ch.pitch > 0.0f ? ch.pitch : 1.0f;
+        // Source frames consumed per output frame: rate conversion * pitch.
+        const f64 step = static_cast<f64>(sample.sampleRate) / static_cast<f64>(deviceRate) * pitch;
 
         const f32 vol = ch.volume * mMasterVolume;
         const f32 pan = ch.pan;
-
-        // Per-channel pan gains: pan=-1 => left=1/right=0; pan=0 => both=1; pan=+1 => left=0/right=1
         const f32 leftGain  = (pan < 0.0f) ? (1.0f + pan) : (1.0f - pan);
         const f32 rightGain = (pan > 0.0f) ? (1.0f + pan) : (1.0f - pan);
+        const int chCount = sample.channels;
 
-        // Resample each output frame from source data, applying pitch if set.
-        float srcIdxBase = static_cast<float>(ch.cursor);
-        const f32 effectiveRatio = ratio * ch.pitch;
-        for (size_t outFrame = 0; outFrame < totalFrames; ++outFrame) {
-            // Source sample index for this output frame, accounting for rate ratio.
-            float srcIdx = srcIdxBase + static_cast<float>(outFrame) * effectiveRatio;
-            // Clamp to valid source range.
-            if (srcIdx < 0.0f || srcIdx >= static_cast<float>(sample.frames)) break;
-            int16_t baseIdx = static_cast<int>(srcIdx);
+        double pos = ch.cursor;
+        size_t outFrame = 0;
+        for (; outFrame < totalFrames; ++outFrame) {
+            if (pos < 0.0) pos = 0.0;
+            if (pos >= frames) {
+                if (ch.loop) {
+                    pos = std::fmod(pos, frames);
+                } else {
+                    break; // reached end: remaining output stays silent
+                }
+            }
+            const size_t baseIdx = static_cast<size_t>(pos);
 
             int16_t leftSample, rightSample;
-            if (sample.channels == 1) {
-                // Mono: duplicate to both channels
-                if (baseIdx < 0 || static_cast<size_t>(baseIdx) >= sample.pcm.size()) break;
+            if (chCount == 1) {
                 leftSample = rightSample = sample.pcm[baseIdx];
-            } else if (sample.channels >= 2) {
-                if (baseIdx < 0 || static_cast<size_t>(baseIdx) * 2 + 1 >= sample.pcm.size()) break;
-                leftSample = sample.pcm[baseIdx * 2];
-                rightSample = sample.pcm[baseIdx * 2 + 1];
             } else {
-                continue;
+                const size_t o = baseIdx * static_cast<size_t>(chCount);
+                if (o + 1 >= sample.pcm.size()) break;
+                leftSample  = sample.pcm[o];
+                rightSample = sample.pcm[o + 1];
             }
 
-            // Apply per-channel pitch: if pitch != 1.0f, adjust cursor
-            // such that effective playback speed changes.
-            // We advance cursor by effectiveRatio per output frame below.
-
-            // Additive mix with saturation and volume/pan
+            const size_t dstIdx = outFrame * 2; // output is always stereo
             int32_t mixedL = static_cast<int32_t>(leftSample) * vol * leftGain;
             int32_t mixedR = static_cast<int32_t>(rightSample) * vol * rightGain;
-
-            size_t dstIdx = outFrame * 2; // output is always stereo
-            // Additive mix with saturation
             mixedL = std::clamp(mixedL + dst[dstIdx], -32768, 32767);
             mixedR = std::clamp(mixedR + dst[dstIdx + 1], -32768, 32767);
-
-            dst[dstIdx] = static_cast<int16_t>(mixedL);
+            dst[dstIdx]     = static_cast<int16_t>(mixedL);
             dst[dstIdx + 1] = static_cast<int16_t>(mixedR);
+
+            pos += step;
         }
 
-        // Advance cursor by source frames consumed per output frame
-        ch.cursor += static_cast<s32>(static_cast<float>(totalFrames) * effectiveRatio);
-        // Clamp cursor to sample frames
-        if (ch.cursor > static_cast<s32>(sample.frames)) {
-            ch.cursor = static_cast<s32>(sample.frames);
-        }
-
-        // If not looping and we've consumed all source frames, stop channel
-        if (!ch.loop && ch.cursor >= static_cast<s32>(sample.frames)) {
-            ch.active = false;
+        if (ch.loop) {
+            ch.cursor = std::fmod(pos, frames);
+        } else {
+            ch.cursor = pos;
+            if (ch.cursor >= frames) {
+                ch.cursor = frames;
+                ch.active = false;
+            }
         }
     }
 
-    uint32_t nonZeroInThisBuffer = 0;
-    for (int b = 0; b < len; ++b) {
-        if (stream[b] != 0) {
-            nonZeroInThisBuffer++;
-        }
-    }
-    static uint64_t sTotalNonZeroBytes = 0;
+    // Periodic per-channel playback position (which sample is on the wire).
     static uint32_t sMixCallbackCount = 0;
-    sTotalNonZeroBytes += nonZeroInThisBuffer;
-    sMixCallbackCount++;
-    if (sMixCallbackCount % 100 == 0 || (nonZeroInThisBuffer > 0 && sMixCallbackCount <= 10)) {
-        GTA2_VLOG("[AUDIO-MIX] Callback #%u: %u/%d non-zero bytes mixed (total non-zero bytes sent: %llu)\n",
-               sMixCallbackCount, nonZeroInThisBuffer, len, static_cast<unsigned long long>(sTotalNonZeroBytes));
-        fflush(stdout);
+    ++sMixCallbackCount;
+    if (sMixCallbackCount % 50 == 0) {
+        for (size_t i = 0; i < mChannels.size(); ++i) {
+            const VoiceChannel& ch = mChannels[i];
+            if (!ch.active) continue;
+            auto it = mSamples.find(ch.soundId);
+            if (it == mSamples.end()) continue;
+            GTA2_VLOG("[AUDIO-MIX] ch%zu sound=%u pos=%.0f/%zu pitch=%.2f loop=%d\n",
+                      i, ch.soundId, ch.cursor, it->second.frames, ch.pitch, ch.loop ? 1 : 0);
+        }
     }
 }
 
