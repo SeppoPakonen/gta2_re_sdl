@@ -411,14 +411,16 @@ void FFmpegMoviePlayer::RenderFrame() {
 
     mRenderer->BeginScene();
 
+    // DrawPrimitive normalizes UVs from pixel space to [0,1] (it divides by the
+    // texture size), so the movie quad must use pixel-space UVs (0..w, 0..h).
     HalVertex verts[4];
-    const f32 w = 640.0f;
-    const f32 h = 480.0f;
+    const f32 w = static_cast<f32>(mWidth);
+    const f32 h = static_cast<f32>(mHeight);
 
     verts[0] = { 0.0f, 0.0f, 0.0f, 1.0f, 0xFFFFFFFFu, 0, 0.0f, 0.0f };
-    verts[1] = { w,    0.0f, 0.0f, 1.0f, 0xFFFFFFFFu, 0, 1.0f, 0.0f };
-    verts[2] = { w,    h,    0.0f, 1.0f, 0xFFFFFFFFu, 0, 1.0f, 1.0f };
-    verts[3] = { 0.0f, h,    0.0f, 1.0f, 0xFFFFFFFFu, 0, 0.0f, 1.0f };
+    verts[1] = { 640.0f, 0.0f, 0.0f, 1.0f, 0xFFFFFFFFu, 0, w, 0.0f };
+    verts[2] = { 640.0f, 480.0f, 0.0f, 1.0f, 0xFFFFFFFFu, 0, w, h };
+    verts[3] = { 0.0f, 480.0f, 0.0f, 1.0f, 0xFFFFFFFFu, 0, 0.0f, h };
 
     mRenderer->DrawQuad(verts, mTexture, RENDER_NONE, 0xFFFFFFFFu);
     mRenderer->EndScene();
