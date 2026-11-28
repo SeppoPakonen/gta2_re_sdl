@@ -1233,6 +1233,7 @@ static gta2::hal::ChannelHandle sChannelHandle[16] = {
 static s32 sChannelVolume[16] = { 127, 127, 127, 127, 127, 127, 127, 127, 127, 127, 127, 127, 127, 127, 127, 127 };
 static s32 sChannelPan[16] = { 64, 64, 64, 64, 64, 64, 64, 64, 64, 64, 64, 64, 64, 64, 64, 64 };
 static bool sChannelLoop[16] = { false };
+static s32 sChannelFrequency[16] = { 22050, 22050, 22050, 22050, 22050, 22050, 22050, 22050, 22050, 22050, 22050, 22050, 22050, 22050, 22050, 22050 };
 
 static s32 s3DChannelSampleIdx[16] = { -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1 };
 static gta2::hal::ChannelHandle s3DChannelHandle[16] = {
@@ -1247,6 +1248,7 @@ static gta2::hal::ChannelHandle s3DChannelHandle[16] = {
 };
 static s32 s3DChannelVolume[16] = { 127, 127, 127, 127, 127, 127, 127, 127, 127, 127, 127, 127, 127, 127, 127, 127 };
 static bool s3DChannelLoop[16] = { false };
+static s32 s3DChannelFrequency[16] = { 22050, 22050, 22050, 22050, 22050, 22050, 22050, 22050, 22050, 22050, 22050, 22050, 22050, 22050, 22050, 22050 };
 static f32 s3DMinDist[16] = { 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f };
 static f32 s3DMaxDist[16] = { 100.0f, 100.0f, 100.0f, 100.0f, 100.0f, 100.0f, 100.0f, 100.0f, 100.0f, 100.0f, 100.0f, 100.0f, 100.0f, 100.0f, 100.0f, 100.0f };
 
@@ -1346,6 +1348,7 @@ void cSampleManager::InitialiseChannel_58DC90(s32 channel, s32 sample_idx) {
         sChannelVolume[channel] = 127;
         sChannelPan[channel] = 64;
         sChannelLoop[channel] = false;
+        sChannelFrequency[channel] = 22050;
     }
 }
 
@@ -1367,12 +1370,25 @@ void cSampleManager::SetChannelPan_58DD00(s32 channel, s32 pan) {
     }
 }
 
-void cSampleManager::SetChannelFrequency_58DD20(s32, s32) {}
+// Playback rate in Hz; 22050 is the native rate of the samples (see
+// GetPlayBackRate_58DBF0), so the pitch multiplier is frequency / 22050.
+// The game folds engine-rev and doppler adjustments into this rate, so this
+// one call restores pitch variation for cars, menu sounds and short effects.
+void cSampleManager::SetChannelFrequency_58DD20(s32 channel, s32 frequency) {
+    if (channel >= 0 && channel < 16) {
+        sChannelFrequency[channel] = frequency;
+        if (sChannelHandle[channel] != gta2::hal::kInvalidChannelHandle && gta2::hal::GetHal().pAudio) {
+            gta2::hal::GetHal().pAudio->SetChannelPitch(sChannelHandle[channel], static_cast<f32>(frequency) / 22050.0f);
+        }
+    }
+}
 void cSampleManager::SetChannelLoopPoints_58DD40(s32, s32, s32) {}
 
 void cSampleManager::SetChannelLoopCount_58DD60(s32 channel, s32 loopCount) {
     if (channel >= 0 && channel < 16) {
-        sChannelLoop[channel] = (loopCount != 1);
+        // The game sets loop_count = 1 for a looping sound and 0 for one-shot
+        // (see sound_obj.cpp queue fill), so loop whenever the count is non-zero.
+        sChannelLoop[channel] = (loopCount != 0);
     }
 }
 
@@ -1392,6 +1408,9 @@ void cSampleManager::StartChannel_58DDB0(s32 channel) {
         float vol = static_cast<float>(sChannelVolume[channel]) / 127.0f;
         float pan = static_cast<float>(sChannelPan[channel] - 64) / 64.0f;
         sChannelHandle[channel] = pAudio->PlaySample(sSdtSoundIds[sfx], vol, pan, sChannelLoop[channel]);
+        if (sChannelHandle[channel] != gta2::hal::kInvalidChannelHandle) {
+            pAudio->SetChannelPitch(sChannelHandle[channel], static_cast<f32>(sChannelFrequency[channel]) / 22050.0f);
+        }
     }
 }
 
@@ -1410,6 +1429,7 @@ bool cSampleManager::InitialiseChannel3D_58DDF0(s32 channel, s32 nSfx, s32 /*rat
         s3DChannelSampleIdx[channel] = nSfx;
         s3DChannelVolume[channel] = 127;
         s3DChannelLoop[channel] = false;
+        s3DChannelFrequency[channel] = 22050;
         return true;
     }
     return false;
@@ -1433,12 +1453,19 @@ void cSampleManager::SetChannel3DDistances_58DED0(s32 channel, f32 maxDist, f32 
     }
 }
 
-void cSampleManager::SetChannel3DFrequency_58DF00(s32, s32) {}
+void cSampleManager::SetChannel3DFrequency_58DF00(s32 channel, s32 freq) {
+    if (channel >= 0 && channel < 16) {
+        s3DChannelFrequency[channel] = freq;
+        if (s3DChannelHandle[channel] != gta2::hal::kInvalidChannelHandle && gta2::hal::GetHal().pAudio) {
+            gta2::hal::GetHal().pAudio->SetChannelPitch(s3DChannelHandle[channel], static_cast<f32>(freq) / 22050.0f);
+        }
+    }
+}
 void cSampleManager::SetChannel3DLoopPoints_58DF20(s32, s32, s32) {}
 
 void cSampleManager::SetChannel3DLoopCount_58DF50(s32 channel, s32 loopCount) {
     if (channel >= 0 && channel < 16) {
-        s3DChannelLoop[channel] = (loopCount != 1);
+        s3DChannelLoop[channel] = (loopCount != 0);
     }
 }
 
@@ -1460,6 +1487,9 @@ void cSampleManager::StartChannel3D_58DFA0(s32 channel) {
         params.minDistance = s3DMinDist[channel];
         params.maxDistance = s3DMaxDist[channel];
         s3DChannelHandle[channel] = pAudio->PlaySample3D(sSdtSoundIds[sfx], vol, params, s3DChannelLoop[channel]);
+        if (s3DChannelHandle[channel] != gta2::hal::kInvalidChannelHandle) {
+            pAudio->SetChannelPitch(s3DChannelHandle[channel], static_cast<f32>(s3DChannelFrequency[channel]) / 22050.0f);
+        }
     }
 }
 

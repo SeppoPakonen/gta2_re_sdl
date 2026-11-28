@@ -315,7 +315,61 @@ bool GameLoop_StepFrame() {
 
     // Run a game frame (pVid_FlipBuffers inside Draw_4DA7B0 swaps buffers when a frame is rendered).
     if (RunGameFrame_4DA850()) {
-        return false;
+        // The game asked to exit. The original WinMain loop routed every exit
+        // except "close immediately" back to the frontend (results page / main
+        // menu); GameLoop_StepFrame must do the same, otherwise ESC->ENTER in
+        // gameplay terminates the process instead of returning to the menu.
+        const s32 exitType = gGame_0x40_67E008 ? gGame_0x40_67E008->GetExitType_4D09C0() : GameExitType::CloseGameImmediately_1;
+        if (exitType == GameExitType::CloseGameImmediately_1 || bSkip_frontend_67D53B) {
+            return false;
+        }
+
+        u16 nextPage = MENUPAGE_START_MENU;
+        switch (exitType) {
+            case GameExitType::PlayerQuit_2:
+                gGameSession_67E8E0.StoreCrimeStats_4C5A10(gGame_0x40_67E008->field_38_local_player);
+                gPlyDat_6FEAC0->UpdateStageScore_56BB10(gGame_0x40_67E008->field_38_local_player);
+                gPlyDat_6FEAC0->UpdateHiScores_56C010();
+                nextPage = gGameSession_67E8E0.IsBonusStage_4C59A0() != 0 ? MENUPAGE_BONUS_AREA : MENUPAGE_RESULTS_PLAYER_QUIT;
+                break;
+            case GameExitType::GameOverRIP_3:
+                gGameSession_67E8E0.StoreCrimeStats_4C5A10(gGame_0x40_67E008->field_38_local_player);
+                gPlyDat_6FEAC0->UpdateStageScore_56BB10(gGame_0x40_67E008->field_38_local_player);
+                gPlyDat_6FEAC0->UpdateHiScores_56C010();
+                nextPage = gGameSession_67E8E0.IsBonusStage_4C59A0() != 0 ? MENUPAGE_BONUS_AREA : MENUPAGE_DEAD;
+                break;
+            case GameExitType::AreaCompleted_4:
+                gGameSession_67E8E0.StoreCrimeStats_4C5A10(gGame_0x40_67E008->field_38_local_player);
+                gPlyDat_6FEAC0->UpdateStageScore_56BB10(gGame_0x40_67E008->field_38_local_player);
+                gPlyDat_6FEAC0->UpdateHiScores_56C010();
+                nextPage = gGameSession_67E8E0.IsBonusStage_4C59A0() != 0 ? MENUPAGE_BONUS_AREA : MENUPAGE_AREA_COMPLETE;
+                break;
+            case GameExitType::MultiplayerExit_5:
+                nextPage = MENUPAGE_MULTIPLAYER_RESULTS;
+                break;
+            case GameExitType::ReplayExit_6:
+                nextPage = MENUPAGE_START_MENU;
+                break;
+            default:
+                nextPage = MENUPAGE_START_MENU;
+                break;
+        }
+
+        // Inline of CleanUpInputAndOthers_4DA700 (winmain.cpp is not built in
+        // the SDL runtime): tear the game down and re-enable the frontend.
+        gInputRecorder_67F8B0.Shutdown_4CEA00();
+        if (gGame_0x40_67E008) {
+            GTA2_DELETE_AND_NULL(gGame_0x40_67E008);
+        }
+        gRoot_sound_66B038.Set3DSound_40F160(0);
+
+        bReplayMode_6F5B71 = 0;
+        bDoFrontEnd_626B68 = 1;
+        Frontend::create_4ACFA0();
+        if (gFrontend_67DC84) {
+            gFrontend_67DC84->ChangeMenuPage_4B3170(nextPage);
+        }
+        return true;
     }
 
     // Env-gated capture (test-only): GTA2_CAPTURE_DIR=<dir>, GTA2_CAPTURE_STRIDE=<n>

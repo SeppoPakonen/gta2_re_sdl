@@ -57,6 +57,7 @@ android/app/build/
 
 # Local build/asset dirs (not committed)
 build_debug*/
+build_asan*/
 assets/
 data
 player
