@@ -26,6 +26,10 @@ bool gSkipIntro_Requested = false;
 bool gNoon_Requested = false;
 bool gDusk_Requested = false;
 
+// Set by --demo: the program exits when the demo ends or the player quits it, instead of
+// returning to the main menu (the menu-launched demo still returns to the menu).
+bool gQuitOnDemoExit_Requested = false;
+
 bool EngineRunner::SetupVfs() {
     auto& ctx = hal::GetHal();
     if (ctx.pFileSystem) {
@@ -74,6 +78,7 @@ bool EngineRunner::Initialize(int argc, char** argv) {
             bReplayMode_6F5B71 = 0;
         } else if (arg == "--demo") {
             bReplayMode_6F5B71 = 1;
+            gQuitOnDemoExit_Requested = true;
         } else if (arg == "--skipintro" || arg == "--skip-intro" || arg == "--no-intro") {
             gSkipIntro_Requested = true;
         } else if (arg == "--noon") {

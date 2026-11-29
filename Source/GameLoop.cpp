@@ -30,7 +30,7 @@
 #include <string>
 
 namespace gta2 { extern bool gSkipIntro_Requested; }
-namespace gta2 { extern bool gNoon_Requested; extern bool gDusk_Requested; }
+namespace gta2 { extern bool gNoon_Requested; extern bool gDusk_Requested; extern bool gQuitOnDemoExit_Requested; }
 
 // Game loop state global definitions.
 DEFINE_GLOBAL(u32, gMatchStartTime_6F5A28, 0x6F5A28);
@@ -346,7 +346,9 @@ bool GameLoop_StepFrame() {
         // menu); GameLoop_StepFrame must do the same, otherwise ESC->ENTER in
         // gameplay terminates the process instead of returning to the menu.
         const s32 exitType = gGame_0x40_67E008 ? gGame_0x40_67E008->GetExitType_4D09C0() : GameExitType::CloseGameImmediately_1;
-        if (exitType == GameExitType::CloseGameImmediately_1 || bSkip_frontend_67D53B) {
+        // --demo ends the program on any exit from the demo, not just "close immediately".
+        if (exitType == GameExitType::CloseGameImmediately_1 || bSkip_frontend_67D53B ||
+            gta2::gQuitOnDemoExit_Requested) {
             return false;
         }
 
