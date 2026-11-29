@@ -240,6 +240,29 @@ void SDLAudioBackend::UpdateListener3D(f32 posX, f32 posY, f32 posZ,
     mListenerDir = {dirX, dirY, dirZ};
 }
 
+void SDLAudioBackend::GetChannelSnapshot(ChannelInfo* outArray, int maxChannels) const {
+    std::lock_guard<std::mutex> lock(mMutex);
+    const size_t count = std::min(static_cast<size_t>(MaxChannels), mChannels.size());
+    const int maxOut = maxChannels > 0 ? maxChannels : 0;
+    for (size_t i = 0; i < count; ++i) {
+        const VoiceChannel& ch = mChannels[i];
+        if (static_cast<int>(i) < maxOut) {
+            ChannelInfo& out = outArray[static_cast<size_t>(i)];
+            out.active = ch.active;
+            if (ch.active) {
+                out.soundId = ch.soundId;
+                out.volume = ch.volume;
+                out.pan = ch.pan;
+                out.looping = ch.loop;
+                auto it = mSamples.find(ch.soundId);
+                if (it != mSamples.end() && it->second.frames > 0) {
+                    out.progress = static_cast<float>(ch.cursor / static_cast<double>(it->second.frames));
+                }
+            }
+        }
+    }
+}
+
 void SDLAudioBackend::SetMasterVolume(f32 volume) {
     std::lock_guard<std::mutex> lock(mMutex);
     mMasterVolume = std::clamp(volume, 0.0f, 1.0f);

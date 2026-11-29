@@ -1,4 +1,9 @@
 #include "SDLEventSystem.hpp"
+#include "HalContext.hpp"
+
+#if defined(GTA2_IMGUI)
+#include "IDebugUi.hpp"
+#endif
 
 namespace gta2::hal {
 
@@ -7,6 +12,18 @@ namespace gta2::hal {
 void SDLEventSystem::PumpEvents() {
     SDL_Event sdlEvent;
     while (SDL_PollEvent(&sdlEvent)) {
+#if defined(GTA2_IMGUI)
+        // Forward event to ImGui if debug UI is visible
+        auto& hal = GetHal();
+        if (hal.pDebugUi && hal.pDebugUi->IsVisible()) {
+            hal.pDebugUi->ProcessEvent(&sdlEvent);
+            // If ImGui wants to capture input, don't pass to game
+            if (hal.pDebugUi->WantCaptureKeyboard() || hal.pDebugUi->WantCaptureMouse()) {
+                continue;
+            }
+        }
+#endif
+
         Event ev{};
         switch (sdlEvent.type) {
             case SDL_EVENT_QUIT:
@@ -96,6 +113,18 @@ void SDLEventSystem::PumpEvents() {
 void SDLEventSystem::PumpEvents() {
     SDL_Event sdlEvent;
     while (SDL_PollEvent(&sdlEvent)) {
+#if defined(GTA2_IMGUI)
+        // Forward event to ImGui if debug UI is visible
+        auto& hal = GetHal();
+        if (hal.pDebugUi && hal.pDebugUi->IsVisible()) {
+            hal.pDebugUi->ProcessEvent(&sdlEvent);
+            // If ImGui wants to capture input, don't pass to game
+            if (hal.pDebugUi->WantCaptureKeyboard() || hal.pDebugUi->WantCaptureMouse()) {
+                continue;
+            }
+        }
+#endif
+
         Event ev{};
         switch (sdlEvent.type) {
             case SDL_QUIT:

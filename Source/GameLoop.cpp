@@ -6,6 +6,7 @@
 #include "hal/OpenGLRenderer.hpp"
 #include "hal/SDLAudioBackend.hpp"
 #include "hal/SDLInputBackend.hpp"
+#include "hal/InputKeyMap.hpp"
 #include "hal/SDLTimeSystem.hpp"
 #include "gbh_graphics.hpp"
 #include "dma_video.hpp"
@@ -233,6 +234,16 @@ bool GameLoop_StepFrame() {
     if (gta2::hal::GetHal().pInput) {
         gta2::hal::GetHal().pInput->Update();
     }
+
+#if defined(GTA2_IMGUI)
+    // Toggle ImGui dev window with F1
+    if (gta2::hal::GetHal().pInput && gta2::hal::GetHal().pInput->WasKeyPressed(gta2::hal::GTA2_DIK_F1)) {
+        if (gta2::hal::GetHal().pDebugUi) {
+            gta2::hal::GetHal().pDebugUi->ToggleDevWindow();
+        }
+    }
+#endif
+
     if (gta2::hal::GetHal().pAudio) {
         gta2::hal::GetHal().pAudio->Update();
     }

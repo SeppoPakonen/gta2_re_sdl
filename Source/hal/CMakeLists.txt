@@ -16,7 +16,33 @@ add_library(gta2_hal STATIC
     InputKeyMap.cpp
     FFmpegMoviePlayer.cpp
 )
+
+if(GTA2_IMGUI)
+    target_sources(gta2_hal PRIVATE
+        imgui_backends/imgui_impl_sdl2.cpp
+        imgui_backends/imgui_impl_opengl3.cpp
+        ImGuiDebugUi.cpp
+        ImguiLogSink.cpp
+        DevWindow.cpp
+        SoundTab.cpp
+    )
+    target_include_directories(gta2_hal PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/imgui_backends)
+    if(IMGUI_INCLUDE_DIRS)
+        target_include_directories(gta2_hal PRIVATE ${IMGUI_INCLUDE_DIRS})
+    endif()
+    if(IMGUI_LIBRARIES)
+        target_link_libraries(gta2_hal PRIVATE ${IMGUI_LIBRARIES})
+    endif()
+    target_compile_definitions(gta2_hal PRIVATE GTA2_IMGUI)
+    # The Options GUI (Source/MenuOptionsGui.cpp, in gta2_core) uses the game's registry and
+    # the HAL uses it back, so the two static libraries depend on each other.
+    if(TARGET gta2_core)
+        target_link_libraries(gta2_hal PRIVATE gta2_core)
+    endif()
+endif()
+
 target_include_directories(gta2_hal PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
+target_compile_definitions(gta2_hal PUBLIC GTA2_MODERN_BUILD)
 
 if(SDL2_LIBRARIES)
     target_link_libraries(gta2_hal PUBLIC ${SDL2_LIBRARIES})

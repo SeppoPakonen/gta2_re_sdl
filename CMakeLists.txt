@@ -421,10 +421,35 @@ else()
         endif()
     endif()
 
+    # Dear ImGui for the in-game tools and Options GUI (modern build only).
+    # Uses the system package (pkg-config "imgui", headers in /usr/include/imgui).
+    # The SDL2/OpenGL3 backends are vendored in Source/hal/imgui_backends.
+    option(GTA2_IMGUI "Build the in-game ImGui tools and Options GUI" ON)
+    set(IMGUI_INCLUDE_DIRS "")
+    set(IMGUI_LIBRARIES "")
+    if(GTA2_IMGUI)
+        find_package(PkgConfig QUIET)
+        if(PKG_CONFIG_FOUND)
+            pkg_check_modules(IMGUI_PC QUIET imgui)
+        endif()
+        if(IMGUI_PC_FOUND)
+            set(IMGUI_INCLUDE_DIRS ${IMGUI_PC_INCLUDE_DIRS})
+            set(IMGUI_LIBRARIES ${IMGUI_PC_LINK_LIBRARIES})
+            message(STATUS "Found ImGui ${IMGUI_PC_VERSION} via pkg-config")
+        else()
+            message(WARNING "ImGui not found (pkg-config 'imgui'); GTA2_IMGUI disabled")
+            set(GTA2_IMGUI OFF)
+        endif()
+    endif()
+    if(GTA2_IMGUI)
+        add_compile_definitions(GTA2_IMGUI)
+    endif()
+
     # Include directories
     include_directories(
         Source
         Source/hal
+        ${IMGUI_INCLUDE_DIRS}
     )
 
     # BSD ports prefix support

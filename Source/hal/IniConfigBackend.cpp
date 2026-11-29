@@ -102,6 +102,7 @@ s32 IniConfigBackend::GetInt(const char* section, const char* key, s32 defaultVa
 
 void IniConfigBackend::SetInt(const char* section, const char* key, s32 value) {
     mSections[section ? section : ""][key ? key : ""] = std::to_string(value);
+    SaveIfAuto();
 }
 
 f32 IniConfigBackend::GetFloat(const char* section, const char* key, f32 defaultValue) {
@@ -122,6 +123,7 @@ f32 IniConfigBackend::GetFloat(const char* section, const char* key, f32 default
 
 void IniConfigBackend::SetFloat(const char* section, const char* key, f32 value) {
     mSections[section ? section : ""][key ? key : ""] = std::to_string(value);
+    SaveIfAuto();
 }
 
 std::string IniConfigBackend::GetString(const char* section, const char* key, const char* defaultValue) {
@@ -138,6 +140,7 @@ std::string IniConfigBackend::GetString(const char* section, const char* key, co
 
 void IniConfigBackend::SetString(const char* section, const char* key, const char* value) {
     mSections[section ? section : ""][key ? key : ""] = value ? value : "";
+    SaveIfAuto();
 }
 
 bool IniConfigBackend::HasKey(const char* section, const char* key) {

@@ -36,7 +36,7 @@ private:
 
     static int constexpr MaxChannels = 64;
 
-    std::mutex mMutex;
+    mutable std::mutex mMutex;
     std::vector<VoiceChannel> mChannels;
     std::unordered_map<SoundId, LoadedSampleData> mSamples;
 #if defined(GTA2_USE_SDL3)
@@ -72,6 +72,7 @@ public:
 
     void UpdateListener3D(f32 posX, f32 posY, f32 posZ, f32 dirX, f32 dirY, f32 dirZ) override;
 
+    void GetChannelSnapshot(ChannelInfo* outArray, int maxChannels) const override;
     void SetMasterVolume(f32 volume) override;
     void StopAllChannels() override;
     void Update() override;

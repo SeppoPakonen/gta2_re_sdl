@@ -1,5 +1,6 @@
 #include "EngineRunner.hpp"
 #include "hal/HalContext.hpp"
+#include "hal/IniConfigBackend.hpp"
 #include "hal/VfsFileSystem.hpp"
 #include "hal/SDLWindowSystem.hpp"
 #include "hal/SDLEventSystem.hpp"
@@ -12,6 +13,11 @@
 #include "dma_video.hpp"
 #include <cstdlib>
 #include <string>
+#include <memory>
+
+#if defined(GTA2_IMGUI)
+#include "hal/ImGuiDebugUi.hpp"
+#endif
 
 void GBH_GraphicsInit_Modern();
 EXTERN_GLOBAL(u8, bReplayMode_6F5B71);
@@ -56,6 +62,12 @@ bool EngineRunner::Initialize(int argc, char** argv) {
     auto& ctx = hal::GetHal();
     SetupVfs();
 
+    // Initialize config backend (INI file persistence)
+    static hal::IniConfigBackend iniBackend;
+    std::string configPath = hal::GetConfigFilePath();
+    iniBackend.Load(configPath.c_str());
+    ctx.pConfig = &iniBackend;
+
     static hal::SDLTimeSystem timeSys;
     static hal::SDLWindowSystem winSys;
     static hal::SDLEventSystem evtSys;
@@ -98,6 +110,16 @@ bool EngineRunner::Initialize(int argc, char** argv) {
     audioBackend.Initialize(22050, 2, 1024);
     inputBackend.Initialize();
 
+#if defined(GTA2_IMGUI)
+    // Initialize ImGui debug UI
+    static hal::ImGuiDebugUi imguiDebugUi;
+    if (winSys.GetSDLWindow() && winSys.GetGLContext()) {
+        if (imguiDebugUi.Initialize(winSys.GetSDLWindow(), winSys.GetGLContext())) {
+            ctx.pDebugUi = &imguiDebugUi;
+        }
+    }
+#endif
+
     // Finalize the HAL context (selects the movie player, default VFS, etc.).
     // The individual backends were assigned above; this fills in the rest.
     ctx.Initialize("SDL");
@@ -119,6 +141,12 @@ bool EngineRunner::StepFrame() {
 
 void EngineRunner::Shutdown() {
     mIsRunning = false;
+    // Save config before HAL shutdown
+    auto& ctx = hal::GetHal();
+    if (ctx.pConfig) {
+        std::string configPath = hal::GetConfigFilePath();
+        ctx.pConfig->Save(configPath.c_str());
+    }
     hal::GetHal().Shutdown();
 }
 

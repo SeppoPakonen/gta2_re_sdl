@@ -12,7 +12,16 @@
 // original plain printf so codegen is unchanged; only the modern build gates it.
 namespace gta2 { extern bool gVerboseLog; }
 #if defined(GTA2_MODERN_BUILD) || defined(GTA2_PLATFORM_LINUX) || defined(GTA2_USE_SDL2) || defined(GTA2_USE_SDL3)
+    #if defined(GTA2_IMGUI)
+    #include "hal/ImguiLogSink.hpp"
+    #define GTA2_VLOG(...) do { \
+        if (gta2::gVerboseLog) { printf(__VA_ARGS__); } \
+        gta2::hal::ImguiLogSink* sink = gta2::hal::GetImguiLogSink(); \
+        if (sink) sink->Add(2, __VA_ARGS__); \
+    } while (0)
+    #else
     #define GTA2_VLOG(...) do { if (gta2::gVerboseLog) { printf(__VA_ARGS__); } } while (0)
+    #endif
 #else
     #define GTA2_VLOG(...) printf(__VA_ARGS__)
 #endif

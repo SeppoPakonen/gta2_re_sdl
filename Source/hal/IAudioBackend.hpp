@@ -16,6 +16,15 @@ struct SoundParams3D {
     f32 maxDistance;
 };
 
+struct ChannelInfo {
+    int soundId = -1;
+    float volume = 0.0f;
+    float pan = 0.0f; // -1.0 left .. 1.0 right
+    bool looping = false;
+    float progress = 0.0f; // 0.0..1.0 (cursor/frames)
+    bool active = false;
+};
+
 class IAudioBackend {
 public:
     virtual ~IAudioBackend() = default;
@@ -40,6 +49,9 @@ public:
     virtual void SetMasterVolume(f32 volume) = 0;
     virtual void StopAllChannels() = 0;
     virtual void Update() = 0;
+
+    // New: get per-channel snapshot
+    virtual void GetChannelSnapshot(ChannelInfo* outArray, int maxChannels) const = 0;
 };
 
 } // namespace gta2::hal

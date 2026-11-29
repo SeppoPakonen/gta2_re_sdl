@@ -10,10 +10,20 @@ class IniConfigBackend : public IConfigBackend {
   private:
     std::string mFilePath;
     std::map<std::string, std::map<std::string, std::string>> mSections;
+    bool mAutoSave = true;
+
+    void SaveIfAuto() {
+        if (mAutoSave && !mFilePath.empty()) {
+            Save(mFilePath.c_str());
+        }
+    }
 
   public:
     bool Load(const char* configFilePath) override;
     bool Save(const char* configFilePath) override;
+
+    void SetAutoSave(bool enabled) { mAutoSave = enabled; }
+    bool GetAutoSave() const { return mAutoSave; }
 
     s32 GetInt(const char* section, const char* key, s32 defaultValue) override;
     void SetInt(const char* section, const char* key, s32 value) override;

@@ -2,6 +2,11 @@
 #include "types.hpp"
 #include "IWindowSystem.hpp"
 #include "PaletteManager.hpp"
+#include "HalContext.hpp"
+
+#if defined(GTA2_IMGUI)
+#include "IDebugUi.hpp"
+#endif
 
 #include <cstring>
 #include <cstddef>
@@ -501,6 +506,15 @@ void OpenGLRenderer::BeginScene() {
 
 void OpenGLRenderer::EndScene() {
     // Immediate-mode renderer: nothing is batched, so there is nothing to flush.
+
+#if defined(GTA2_IMGUI)
+    // Render ImGui debug UI if visible
+    auto& hal = GetHal();
+    if (hal.pDebugUi && hal.pDebugUi->IsVisible()) {
+        hal.pDebugUi->NewFrame();
+        hal.pDebugUi->Render();
+    }
+#endif
 }
 
 void OpenGLRenderer::Clear(u32 colorARGB) {

@@ -36,6 +36,7 @@ class SDLWindowSystem : public IWindowSystem {
 
     void* GetNativeWindowHandle() const override { return mWindow; }
     void* GetGLContext() const { return mGLContext; }
+    SDL_Window* GetSDLWindow() const { return mWindow; }
 };
 
 } // namespace gta2::hal
