@@ -399,6 +399,26 @@ else()
         add_compile_definitions(GTA2_USE_HEADLESS)
     endif()
 
+    # Find SoftMiles (Miles Sound System) library.
+    # Enabled by default for the Miles/AIL audio fallback; SoftMiles provides
+    # the bare AIL_* symbols used by the Miles/AIL audio path.
+    find_package(PkgConfig QUIET)
+    set(SOFTMILES_LIBRARIES "")
+    if(PKG_CONFIG_FOUND)
+        pkg_check_modules(SOFTMILES QUIET mss)
+        if(SOFTMILES_FOUND)
+            message(STATUS "Found SoftMiles via pkg-config: ${SOFTMILES_LIBRARIES}")
+            set(SOFTMILES_LIBRARIES ${SOFTMILES_LIBRARIES})
+        endif()
+    endif()
+    if(NOT SOFTMILES_LIBRARIES)
+        find_library(SOFTMILES_LIBRARY NAMES mss PATHS /usr/local/lib /usr/lib /usr/lib64)
+        if(SOFTMILES_LIBRARY)
+            set(SOFTMILES_LIBRARIES ${SOFTMILES_LIBRARY})
+            message(STATUS "Found SoftMiles library: ${SOFTMILES_LIBRARY}")
+        endif()
+    endif()
+
     # Include directories
     include_directories(
         Source
@@ -464,7 +484,7 @@ else()
                 list(APPEND GTA2_EXE_SOURCES resources.rc)
             endif()
             add_executable(gta2 ${GTA2_EXE_SOURCES})
-            target_link_libraries(gta2 PRIVATE gta2_core gta2_hal)
+            target_link_libraries(gta2 PRIVATE gta2_core gta2_hal ${SOFTMILES_LIBRARIES})
 
             if(EMSCRIPTEN)
                 set_target_properties(gta2 PROPERTIES SUFFIX ".html")
