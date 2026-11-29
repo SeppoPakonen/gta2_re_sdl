@@ -78,7 +78,6 @@ toolchain is not installed here. Changes to matched code: none. The new modern-o
 ## Open questions
 
 - Starting a mission from the Developer tab: which level-start path to reuse (see task 13-06).
-- Script VM pause, step and breakpoints are hooked in `ScriptThread::PoolUpdate` (modern build only), but not yet tested in a running game.
-  (Previously listed as needing a decision about matched code; VC6 matching is no longer maintained.)
+- Script VM pause, step and breakpoints are hooked in `ScriptThread::PoolUpdate` (modern build only). Tested in a running game with a temporary, uncommitted instrumentation: a breakpoint at PC 795 (a repeating wait) froze the thread; a step ran exactly one command; resuming ran the breakpointed command once and paused again. The on-screen tab was not exercised.
 - Whether loading a save mid-stage is safe (task 13-05).
 - Language change after restart: confirm on screen with the Spanish text table.
