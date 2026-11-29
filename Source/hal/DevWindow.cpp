@@ -4,6 +4,8 @@
 #include "ImguiLogSink.hpp"
 #include "SoundTab.hpp"
 #include "DevToolsGame.hpp"
+#include "DevToolsScriptVm.hpp"
+#include "DevToolsDemo.hpp"
 #include "hal/HalContext.hpp"
 #include "hal/IConfigBackend.hpp"
 #include "imgui.h"
@@ -49,7 +51,7 @@ void DevWindow::Render() {
             }
             if (ImGui::BeginTabItem("Script VM")) {
                 mCurrentTab = TAB_SCRIPT_VM;
-                gta2::devtools::RenderScriptThreadsTab();
+                gta2::devtools::RenderScriptVmTab();
                 ImGui::EndTabItem();
             }
             if (ImGui::BeginTabItem("Sound")) {
@@ -68,7 +70,7 @@ void DevWindow::Render() {
             }
             if (ImGui::BeginTabItem("Script Vars")) {
                 mCurrentTab = TAB_SCRIPT_VARS;
-                ImGui::Text("Script Vars tab - TODO");
+                gta2::devtools::RenderScriptVarsTab();
                 ImGui::EndTabItem();
             }
             if (ImGui::BeginTabItem("Cheats")) {
@@ -88,7 +90,7 @@ void DevWindow::Render() {
             }
             if (ImGui::BeginTabItem("Demo")) {
                 mCurrentTab = TAB_DEMO;
-                ImGui::Text("Demo tab - TODO");
+                gta2::devtools::RenderDemoTab();
                 ImGui::EndTabItem();
             }
             ImGui::EndTabBar();
@@ -140,7 +142,8 @@ void DevWindow::RenderProfilerTab() {
     ImGui::Text("Frame time: %.2f ms (%.1f FPS)", last, last > 0.0f ? 1000.0f / last : 0.0f);
     ImGui::PlotLines("##frametime", mFrameMs, kFrameSamples, mFrameIdx, "ms", 0.0f, 40.0f,
                      ImVec2(-1, 120));
-    ImGui::TextDisabled("Pool usage and per-system timings are not wired up yet (task 13-14).");
+    ImGui::Separator();
+    gta2::devtools::RenderPoolsTab();
 }
 
 void DevWindow::RenderLanguageSelector() {
