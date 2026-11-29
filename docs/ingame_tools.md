@@ -46,7 +46,7 @@ Press **F1** during gameplay to show or hide the "Developer Tools" window. Tabs:
 | Log | done | Ring buffer of the last 2000 `GTA2_VLOG` lines; filters per severity; Clear Log. |
 | Save/Load | done | Save or load the player slot file (`player\plyslotN.svg`) through the game's save code. Loading mid-stage is not verified. |
 | Developer | partial | Per-slot stage stats, Unlock all, set the stage indices. Starting a mission is not wired. |
-| Script VM | partial | Lists the active script's disassembly around the PC, breakpoints, trace view and run controls. Pause, step and breakpoints are shown but not connected: the hook sites are matched functions and need a decision (task 13-07). |
+| Script VM | partial | Pause, resume, step (one command), breakpoints, disassembly around the PC and the trace of executed commands. Commands inside EXEC/WHILE_EXEC blocks are not checked individually (task 13-07). |
 | Script Vars | partial | Read-only counter viewer for the active script. |
 | Sound | done | Mixer channels: active, sound id, volume, pan, loop, progress bar. |
 | Entity | done (read-only) | Peds, cars, objects, pool usage. |
@@ -78,7 +78,7 @@ toolchain is not installed here. Changes to matched code: none. The new modern-o
 ## Open questions
 
 - Starting a mission from the Developer tab: which level-start path to reuse (see task 13-06).
-- Script VM pause and breakpoints need a hook in `ScriptThread::PoolUpdate` that does not change
-  matched code (task 13-07).
+- Script VM pause, step and breakpoints are hooked in `ScriptThread::PoolUpdate` (modern build only), but not yet tested in a running game.
+  (Previously listed as needing a decision about matched code; VC6 matching is no longer maintained.)
 - Whether loading a save mid-stage is safe (task 13-05).
 - Language change after restart: confirm on screen with the Spanish text table.
