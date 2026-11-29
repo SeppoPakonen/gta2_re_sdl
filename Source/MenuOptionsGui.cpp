@@ -144,12 +144,13 @@ void MenuOptionsGui::RenderWelcomeTab() {
     // Language selector
     static int languageIdx = 0;
     const char* languages[] = { "English", "Spanish" };
-    languageIdx = (strcmp(GetString("Option", "language", "en").c_str(), "en") == 0) ? 0 : 1;
+    // The game reads only the first letter (TextTable ctor): 'e' English, 's' Spanish (data/e.gxt, s.gxt).
+    languageIdx = (GetString("Option", "language", "e").c_str()[0] == 's') ? 1 : 0;
 
     ImGui::Text("Language:");
     ImGui::SameLine(150);
     if (ImGui::Combo("##Language", &languageIdx, languages, IM_ARRAYSIZE(languages))) {
-        SetString("Option", "language", languageIdx == 0 ? "en" : "es");
+        SetString("Option", "language", languageIdx == 0 ? "e" : "s");
     }
     ImGui::Dummy(ImVec2(0, 10));
 

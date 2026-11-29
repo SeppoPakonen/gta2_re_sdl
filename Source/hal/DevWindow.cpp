@@ -146,13 +146,14 @@ void DevWindow::RenderProfilerTab() {
 void DevWindow::RenderLanguageSelector() {
     static const char* const kLanguages[] = { "English", "Spanish" };
     IConfigBackend* pConfig = GetHal().pConfig;
-    std::string lang = pConfig ? pConfig->GetString("Option", "language", "en") : std::string("en");
-    int languageIdx = (lang == "es") ? 1 : 0;
+    // The game reads only the first letter of this value: 'e' English, 's' Spanish.
+    std::string lang = pConfig ? pConfig->GetString("Option", "language", "e") : std::string("e");
+    int languageIdx = (!lang.empty() && lang[0] == 's') ? 1 : 0;
 
     ImGui::SetNextItemWidth(120);
     if (ImGui::Combo("##Language", &languageIdx, kLanguages, IM_ARRAYSIZE(kLanguages))) {
         if (pConfig) {
-            pConfig->SetString("Option", "language", languageIdx == 0 ? "en" : "es");
+            pConfig->SetString("Option", "language", languageIdx == 0 ? "e" : "s");
         }
     }
     ImGui::SameLine();
