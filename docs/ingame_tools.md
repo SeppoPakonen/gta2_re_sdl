@@ -45,12 +45,15 @@ Press **F1** during gameplay to show or hide the "Developer Tools" window. Tabs:
 |---|---|---|
 | Log | done | Ring buffer of the last 2000 `GTA2_VLOG` lines; filters per severity; Clear Log. |
 | Save/Load | done | Save or load the player slot file (`player\plyslotN.svg`) through the game's save code. Loading mid-stage is not verified. |
-| Developer | partial | Per-slot stage stats (unlocked, best, latest), Unlock all, set the stage indices. Starting a mission is not wired. |
-| Script VM | partial | Read-only list of the 8 script thread slots (id, next command, flags, stopped, start level). No pause, step or breakpoints. |
-| Sound | done | Mixer channels: active, sound id, volume, pan, loop, progress bar. Reflects the SDL mixer state for the current frame. |
-| Entity, Script Vars, Cheats, Demo | not done | Placeholders. |
-| Render | partial | Live light intensity scale (default 1/6). Noon/dusk is still chosen at startup (`--noon`/`--dusk`). |
-| Profiler | partial | Frame-time plot. No pool or per-system timings. |
+| Developer | partial | Per-slot stage stats, Unlock all, set the stage indices. Starting a mission is not wired. |
+| Script VM | partial | Lists the active script's disassembly around the PC, breakpoints, trace view and run controls. Pause, step and breakpoints are shown but not connected: the hook sites are matched functions and need a decision (task 13-07). |
+| Script Vars | partial | Read-only counter viewer for the active script. |
+| Sound | done | Mixer channels: active, sound id, volume, pan, loop, progress bar. |
+| Entity | done (read-only) | Peds, cars, objects, pool usage. |
+| Cheats | partial | Teleport, god mode, give cash, wanted level, spawn car. Weapons and spawn ped are left out. God mode's effect on health is unconfirmed in game. |
+| Render | partial | Live light intensity scale (default 1/6). Noon/dusk is chosen at startup. |
+| Profiler | partial | Frame-time plot and pool usage. Per-system timings not done. |
+| Demo | partial | Recorder status, start recording, save recording, stop playback. Stop recording and load-and-play mid-game are not wired. |
 
 The window reads and changes live game state. Use it with care: loading a save or changing the stage
 can leave the current level in an unexpected state.
