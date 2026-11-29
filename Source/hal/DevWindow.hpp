@@ -42,7 +42,12 @@ private:
     ImguiLogSink* mLogSink = nullptr;
     SoundTab* mSoundTab = nullptr;
 
+    static constexpr int kFrameSamples = 240;
+    float mFrameMs[kFrameSamples] = {};
+    int mFrameIdx = 0;
+
     void RenderLogTab();
+    void RenderProfilerTab();
     void RenderToolbar();
     void RenderLanguageSelector();
 };

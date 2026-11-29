@@ -196,6 +196,10 @@ EXTERN_GLOBAL(T_gbh_BlitBuffer, pgbh_BlitBuffer);
 
 EXTERN_GLOBAL(s32, gGBH_GraphicsLoaded_7085E0);
 
+// Modern build: per-vertex light strength scale (dynamic lighting, default 1/6).
+f32 GbhGetLightIntensityScale();
+void GbhSetLightIntensityScale(f32 scale);
+
 
 EXPORT void __stdcall GBH_Graphics_Stub_5EA4D0();
 EXPORT s32 __stdcall GBH_GraphicsLoad_5EB680(const char_type* lpLibFileName, SVideo* pVidSys);

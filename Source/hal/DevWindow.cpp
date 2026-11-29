@@ -3,6 +3,7 @@
 #include "DevWindow.hpp"
 #include "ImguiLogSink.hpp"
 #include "SoundTab.hpp"
+#include "DevToolsGame.hpp"
 #include "hal/HalContext.hpp"
 #include "hal/IConfigBackend.hpp"
 #include "imgui.h"
@@ -38,17 +39,17 @@ void DevWindow::Render() {
             }
             if (ImGui::BeginTabItem("Save/Load")) {
                 mCurrentTab = TAB_SAVE_LOAD;
-                ImGui::Text("Save/Load tab - TODO");
+                gta2::devtools::RenderSaveLoadTab();
                 ImGui::EndTabItem();
             }
             if (ImGui::BeginTabItem("Developer")) {
                 mCurrentTab = TAB_DEVELOPER;
-                ImGui::Text("Developer tab - TODO");
+                gta2::devtools::RenderDeveloperTab();
                 ImGui::EndTabItem();
             }
             if (ImGui::BeginTabItem("Script VM")) {
                 mCurrentTab = TAB_SCRIPT_VM;
-                ImGui::Text("Script VM tab - TODO");
+                gta2::devtools::RenderScriptThreadsTab();
                 ImGui::EndTabItem();
             }
             if (ImGui::BeginTabItem("Sound")) {
@@ -77,12 +78,12 @@ void DevWindow::Render() {
             }
             if (ImGui::BeginTabItem("Render")) {
                 mCurrentTab = TAB_RENDER;
-                ImGui::Text("Render tab - TODO");
+                gta2::devtools::RenderRenderTab();
                 ImGui::EndTabItem();
             }
             if (ImGui::BeginTabItem("Profiler")) {
                 mCurrentTab = TAB_PROFILER;
-                ImGui::Text("Profiler tab - TODO");
+                RenderProfilerTab();
                 ImGui::EndTabItem();
             }
             if (ImGui::BeginTabItem("Demo")) {
@@ -128,6 +129,18 @@ void DevWindow::RenderToolbar() {
         }
         ImGui::EndMenuBar();
     }
+}
+
+void DevWindow::RenderProfilerTab() {
+    // Frame time over the last ~4 seconds at 60 Hz.
+    mFrameMs[mFrameIdx] = ImGui::GetIO().DeltaTime * 1000.0f;
+    mFrameIdx = (mFrameIdx + 1) % kFrameSamples;
+
+    float last = mFrameMs[(mFrameIdx + kFrameSamples - 1) % kFrameSamples];
+    ImGui::Text("Frame time: %.2f ms (%.1f FPS)", last, last > 0.0f ? 1000.0f / last : 0.0f);
+    ImGui::PlotLines("##frametime", mFrameMs, kFrameSamples, mFrameIdx, "ms", 0.0f, 40.0f,
+                     ImVec2(-1, 120));
+    ImGui::TextDisabled("Pool usage and per-system timings are not wired up yet (task 13-14).");
 }
 
 void DevWindow::RenderLanguageSelector() {

@@ -89,6 +89,9 @@ static f32 gGbhAmbient = 1.0f;
 static std::vector<SLight> gGbhWorldLights;
 // Global per-vertex light intensity scale (1/6 of full; was 1/3, too heavy).
 static f32 gGbhLightIntensityScale = 1.0f / 6.0f;
+// Read and set by the in-game developer window (Render tab).
+f32 GbhGetLightIntensityScale() { return gGbhLightIntensityScale; }
+void GbhSetLightIntensityScale(f32 scale) { gGbhLightIntensityScale = scale; }
 static f32 gGbhCamMinX = 0.0f;
 static f32 gGbhCamMinY = 0.0f;
 static f32 gGbhCamMaxX = 0.0f;
