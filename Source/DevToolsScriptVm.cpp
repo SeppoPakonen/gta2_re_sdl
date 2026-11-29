@@ -11,9 +11,8 @@ namespace gta2::devtools::scriptvm {
 
 namespace {
 
-// Set to true once the game loop calls FrameAllowed() and BeforeCommand(). Until then the
-// controls in the Script VM tab are shown but have no effect on the game.
-constexpr bool kHookConnected = false;
+// True once ScriptThread::PoolUpdate calls BeforeCommand().
+constexpr bool kHookConnected = true;
 
 VmState gVm = {};
 
@@ -85,37 +84,38 @@ const char* OpcodeNameOf(u16 opcode)
     return pInfo ? pInfo->name : "?";
 }
 
-bool FrameAllowed()
-{
-    gVm.frame++;
-    if (!gVm.paused)
-    {
-        return true;
-    }
-    if (gVm.stepPending)
-    {
-        gVm.stepPending = false;
-        return true;
-    }
-    return false;
-}
-
 bool BeforeCommand(s16 threadId, u16 pc, u16 opcode)
 {
-    if (IsBreakpoint(pc))
+    if (gVm.paused && !gVm.stepPending)
+    {
+        return false;
+    }
+
+    if (gVm.stepPending)
+    {
+        // A step runs this command even if a breakpoint is here, then the VM is paused again.
+        gVm.stepPending = false;
+        gVm.skipValid = false;
+        gVm.paused = true;
+    }
+    else if (IsBreakpoint(pc))
     {
         if (gVm.skipValid && gVm.skipThreadId == threadId && gVm.skipPc == pc)
         {
+            // Resumed from this breakpoint: run it once.
             gVm.skipValid = false;
         }
         else
         {
             gVm.paused = true;
-            gVm.stepPending = false;
-            return true;
+            gVm.skipValid = true;
+            gVm.skipThreadId = threadId;
+            gVm.skipPc = pc;
+            return false;
         }
     }
 
+    gVm.frame++;
     TraceEntry& entry = gVm.trace[gVm.traceNext];
     entry.frame = gVm.frame;
     entry.threadId = threadId;
@@ -126,7 +126,7 @@ bool BeforeCommand(s16 threadId, u16 pc, u16 opcode)
     {
         gVm.traceCount++;
     }
-    return false;
+    return true;
 }
 
 } // namespace gta2::devtools::scriptvm
@@ -278,13 +278,13 @@ void RenderScriptVmTab()
     }
 
     // Run state.
-    ImGui::Text("State: %s (frame %u)", vm.paused ? "paused" : "running", static_cast<unsigned>(vm.frame));
+    ImGui::Text("State: %s (commands run: %u)", vm.paused ? "paused" : "running", static_cast<unsigned>(vm.frame));
     if (ImGui::Button(vm.paused ? "Resume" : "Pause"))
     {
         scriptvm::SetPaused(!vm.paused);
     }
     ImGui::SameLine();
-    if (ImGui::Button("Step frame"))
+    if (ImGui::Button("Step command"))
     {
         scriptvm::RequestStep();
     }

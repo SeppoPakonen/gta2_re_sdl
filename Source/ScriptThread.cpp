@@ -14,6 +14,9 @@
 #include "voice_line.hpp"
 #include "objects_more.hpp"
 #include "ScriptThread.hpp"
+#if defined(GTA2_MODERN_BUILD)
+#include "DevToolsScriptVm.hpp"
+#endif
 #include "CarAI.hpp"
 #include "CarPhysics.hpp"
 #include "Car.hpp"
@@ -7687,7 +7690,9 @@ void ScriptThread::PreExecOpCode_5108D0()
     }
 }
 
-MATCH_FUNC(0x511840)
+// Originally MATCH_FUNC(0x511840). Modified for the in-game script debugger (Phase 13-07), so it no longer
+// matches the original; VC6 matching is no longer maintained.
+WIP_FUNC(0x511840)
 bool ScriptThread::PoolUpdate()
 { //  return boolean: true if it has reached LEVELEND, false otherwise
     //  I guess it's the script executed in mid-game on the current frame
@@ -7706,6 +7711,15 @@ bool ScriptThread::PoolUpdate()
     }
 
     ScriptThread::MissionFailOnDeathOrArrest_503200();
+
+#if defined(GTA2_MODERN_BUILD)
+    // Debugger hook (modern only): pause, single step and breakpoints, once per command.
+    // While the debugger holds this command the thread keeps its PC and nothing runs.
+    if (!gta2::devtools::scriptvm::BeforeCommand(field_11A_thread_id, field_4_next_cmd, pCmd->field_2_type))
+    {
+        return false;
+    }
+#endif
 
     if (pCmd->field_2_type == SCRCMD_START_EXEC)
     {

@@ -50,13 +50,11 @@ struct VmState
 
 // ---- Hook API. Call sites must be modern-only and outside MATCH_FUNC bodies. ----
 
-// Returns true when the script threads should run this frame. While paused it returns
-// false, unless a single step was requested; the step is consumed by the call.
-bool FrameAllowed();
-
-// Called before a thread executes its command at `pc`. Returns true when a breakpoint
-// stops the VM here (the caller must not run that command this frame). Otherwise records
-// the command in the trace ring and returns false.
+// Called by ScriptThread::PoolUpdate before a thread runs the command at `pc`. Returns true
+// if the command may run now. Returns false (the command is skipped, and the thread keeps
+// its PC) while the VM is paused, and when a breakpoint is at `pc` (which also pauses the VM).
+// A pending single step lets exactly one command run, then the VM is paused again.
+// Commands run by an EXEC / WHILE_EXEC block inside one PoolUpdate call are not checked.
 bool BeforeCommand(s16 threadId, u16 pc, u16 opcode);
 
 // ---- State and controls for the dev window. ----
