@@ -486,7 +486,7 @@ else()
                 list(APPEND GTA2_EXE_SOURCES resources.rc)
             endif()
             add_executable(gta2 ${GTA2_EXE_SOURCES})
-            target_link_libraries(gta2 PRIVATE gta2_core gta2_hal)
+            target_link_libraries(gta2 PRIVATE gta2_core gta2_hal ${SOFTMILES_LIBRARIES} -lopenal -lfluidsynth)
 
             if(EMSCRIPTEN)
                 set_target_properties(gta2 PROPERTIES SUFFIX ".html")
