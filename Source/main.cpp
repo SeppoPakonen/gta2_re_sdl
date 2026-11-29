@@ -28,6 +28,12 @@ int ScriptAsm_Main(int argc, char** argv);
 }
 
 int main(int argc, char** argv) {
+    if (argc == 2 && std::string(argv[1]).size() >= 7 &&
+        std::string(argv[1]).substr(std::string(argv[1]).size() - 7) == ".scrasm") {
+        char* asm_argv[3] = { argv[0], const_cast<char*>("--assemble-script"), argv[1] };
+        return gta2::ScriptAsm_Main(3, asm_argv);
+    }
+
     for (int i = 1; i < argc; ++i) {
         std::string arg = argv[i];
         if (arg == "--extract-script") {

@@ -94,9 +94,17 @@ static bool ParseAsmFile(const std::string& file_path, std::vector<u8>& out_bina
     int line_counter = 0;
     while (std::getline(ifs, raw_line)) {
         line_counter++;
-        size_t semi = raw_line.find(';');
-        if (semi != std::string::npos) {
-            raw_line = raw_line.substr(0, semi);
+        size_t comment = raw_line.find(';');
+        size_t hash = raw_line.find('#');
+        if (hash != std::string::npos && (comment == std::string::npos || hash < comment)) {
+            comment = hash;
+        }
+        size_t slash = raw_line.find("//");
+        if (slash != std::string::npos && (comment == std::string::npos || slash < comment)) {
+            comment = slash;
+        }
+        if (comment != std::string::npos) {
+            raw_line = raw_line.substr(0, comment);
         }
         // Trim leading and trailing whitespace
         size_t start = raw_line.find_first_not_of(" \t\r\n");
@@ -173,7 +181,7 @@ static bool ParseAsmFile(const std::string& file_path, std::vector<u8>& out_bina
                 return false;
             }
             base_offset = static_cast<u16>(std::stoul(tokens[1]));
-        } else if (dir == ".bp") {
+        } else if (dir == ".bp" || dir == ".baseptr" || dir == ".base_ptr") {
             if (layout == '\0') {
                 out_error = file_path + ":" + std::to_string(al.line_num) + ": error: .layout must appear before any .bp";
                 return false;

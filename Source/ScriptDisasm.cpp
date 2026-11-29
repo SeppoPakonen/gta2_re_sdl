@@ -100,6 +100,7 @@ static DisasmResult DisassembleFile(const std::vector<u8>& data, std::ostream& o
     if (res.file_size == 82656) {
         // Layout A
         res.layout = 'A';
+        os << "#!/usr/bin/env gta2\n";
         os << ".scrasm 1\n";
         os << ".layout A\n";
 
@@ -114,7 +115,7 @@ static DisasmResult DisassembleFile(const std::vector<u8>& data, std::ostream& o
         for (size_t i = 0; i < 12000; ++i) covered[i] = true;
 
         for (const auto& bp : valid_bps) {
-            os << ".bp " << bp.first << " @" << bp.second << "\n";
+            os << ".baseptr " << bp.first << " @" << bp.second << "\n";
         }
 
         const u8* sdata = data.data() + 12000;
@@ -218,6 +219,7 @@ static DisasmResult DisassembleFile(const std::vector<u8>& data, std::ostream& o
 
         for (size_t i = 0; i < 8 + 3072; ++i) covered[i] = true;
 
+        os << "#!/usr/bin/env gta2\n";
         os << ".scrasm 1\n";
         os << ".layout B\n";
         os << ".base " << base_ptr_idx << "\n";
@@ -237,7 +239,7 @@ static DisasmResult DisassembleFile(const std::vector<u8>& data, std::ostream& o
         }
 
         for (const auto& bp : valid_bps) {
-            os << ".bp " << bp.first << " @" << bp.second << "\n";
+            os << ".baseptr " << bp.first << " @" << bp.second << "\n";
         }
 
         const u8* sdata = data.data() + 3080;

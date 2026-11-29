@@ -9,18 +9,20 @@ This document details the `.scrasm` assembly syntax, the validation rules implem
 A `.scrasm` file is a plain-text representation of a GTA2 binary script file.
 
 ### 1.1 Directives
+- **Comments & Shebang**: Lines starting with `#!`, `#`, `;`, or `//` are treated as comments. An optional shebang (e.g. `#!/usr/bin/env gta2`) may precede the header line.
 - **Header**: `.scrasm 1`
-  - Must be the first non-empty, non-comment line.
+  - Must be the first non-empty, non-comment directive.
 - **Layout**: `.layout <A|B>`
   - Specifies Layout A (full-level, fixed 82,656 bytes) or Layout B (mission script, variable size). Must appear before any `.bp` or `.rec` directives.
 - **Mission Parameters (Layout B only)**:
   - `.base <idx>`: Base index in the global base pointer table.
   - `.start <cmd>`: Starting command index for mission execution.
   - `.base_offset <val>`: Base byte offset into global script data.
-- **Base Pointer**: `.bp <idx> @<offset>`
+- **Base Pointer**: `.baseptr <idx> @<offset>` (or `.bp <idx> @<offset>`)
   - Associates base pointer index `<idx>` with script data offset `<offset>`.
   - For Layout A, `<offset>` is relative to the start of script data (`0..65535`).
   - For Layout B, `<offset>` is relative to the mission remainder segment.
+  - Emitted as `.baseptr` by default to prevent UNIX `libmagic`/`file` from falsely identifying `.scrasm` as `troff` input (`.bp` is the troff break-page request).
 - **Command Record**: `.rec <idx> <OPCODE> [field=val ...] next=<next> ret=<ret>`
   - Defines command record `<idx>`.
   - `<OPCODE>` is a named opcode (e.g. `CREATE_THREAD`, `CHAR_DEC`) or an unknown opcode formatted as `UNKNOWN_0xNNNN raw=<hex>`.
