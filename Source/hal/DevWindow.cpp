@@ -6,6 +6,7 @@
 #include "DevToolsGame.hpp"
 #include "DevToolsScriptVm.hpp"
 #include "DevToolsDemo.hpp"
+#include "DevToolsEntities.hpp"
 #include "hal/HalContext.hpp"
 #include "hal/IConfigBackend.hpp"
 #include "imgui.h"
@@ -65,7 +66,7 @@ void DevWindow::Render() {
             }
             if (ImGui::BeginTabItem("Entity")) {
                 mCurrentTab = TAB_ENTITY;
-                ImGui::Text("Entity tab - TODO");
+                gta2::devtools::RenderEntitiesTab();
                 ImGui::EndTabItem();
             }
             if (ImGui::BeginTabItem("Script Vars")) {
@@ -75,7 +76,7 @@ void DevWindow::Render() {
             }
             if (ImGui::BeginTabItem("Cheats")) {
                 mCurrentTab = TAB_CHEATS;
-                ImGui::Text("Cheats tab - TODO");
+                gta2::devtools::RenderCheatsTab();
                 ImGui::EndTabItem();
             }
             if (ImGui::BeginTabItem("Render")) {
