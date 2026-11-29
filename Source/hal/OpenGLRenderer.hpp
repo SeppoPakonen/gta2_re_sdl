@@ -53,11 +53,13 @@ private:
     int mPositionAttrib = -1;
     int mColorAttrib = -1;
     int mTexCoordAttrib = -1;
+    int mLightAttrib = -1;
     int mProjUniform = -1;
     int mTextureUniform = -1;
     int mUseTextureUniform = -1;
     int mBlendModeUniform = -1;
     int mAmbientLoc = -1;
+    int mLightEnabledLoc = -1;
     f32 mAmbient = 1.0f;
 
     unsigned int mVbo = 0;

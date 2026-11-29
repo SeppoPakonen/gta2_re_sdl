@@ -16,6 +16,19 @@ using s64 = int64_t;
 using f32 = float;
 using f64 = double;
 
+// Modern-only draw flags. They share the flag word with the game's own quad flags
+// (Draw.cpp quad_flag: fit_to_texture 0x10000, texture_filtering 0x20000, lighting
+// 0x8000, ...), so they must use bits the game never sets.
+constexpr u32 kHalDrawPerVertexLit = 0x100000u; // a_light is valid, add it in the shader
+constexpr u32 kHalDrawCarOverlay = 0x400000u;   // car light overlay: additive, unlit
+
+// Game quad flags end at 0x20000 (see Draw.cpp quad_flag and the 0x8000 lighting bit). Keep the
+// modern bits above that and distinct from each other. Add the new game flag to the comment above
+// if it is ever higher than 0x20000.
+static_assert(kHalDrawPerVertexLit > 0x20000u, "modern lit flag collides with a game quad flag");
+static_assert(kHalDrawCarOverlay > 0x20000u, "modern car overlay flag collides with a game quad flag");
+static_assert(kHalDrawPerVertexLit != kHalDrawCarOverlay, "modern draw flags must be distinct");
+
 // Vertex format matching legacy GTA2 Vert struct
 struct HalVertex {
     f32 x, y, z, w; // Projected / camera coordinates

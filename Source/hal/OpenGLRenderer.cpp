@@ -213,13 +213,16 @@ const char* const kVertexShaderSrc =
     "attribute vec4 a_position;\n"
     "attribute vec4 a_color;\n"
     "attribute vec2 a_texCoord;\n"
+    "attribute vec4 a_light;\n"
     "uniform mat4 u_projMatrix;\n"
     "varying vec4 v_color;\n"
     "varying vec2 v_texCoord;\n"
+    "varying vec4 v_light;\n"
     "void main() {\n"
     "    gl_Position = u_projMatrix * vec4(a_position.xy, 0.0, 1.0);\n"
     "    v_color = a_color.bgra;\n"
     "    v_texCoord = a_texCoord;\n"
+    "    v_light = a_light.bgra;\n"
     "}\n";
 
 const char* const kFragmentShaderSrc =
@@ -228,10 +231,12 @@ const char* const kFragmentShaderSrc =
     "#endif\n"
     "varying vec4 v_color;\n"
     "varying vec2 v_texCoord;\n"
+    "varying vec4 v_light;\n"
     "uniform sampler2D u_texture;\n"
     "uniform int u_useTexture;\n"
     "uniform int u_blendMode;\n"
     "uniform float u_ambient;\n"
+    "uniform int u_lightEnabled;\n"
     "void main() {\n"
     "    vec4 texColor = (u_useTexture != 0) ? texture2D(u_texture, v_texCoord) : vec4(1.0);\n"
     "    vec4 finalColor;\n"
@@ -252,6 +257,9 @@ const char* const kFragmentShaderSrc =
     "        if (finalColor.a < 0.05) discard;\n"
     "    }\n"
     "    finalColor.rgb *= clamp(u_ambient, 0.0, 1.0);\n"
+    "    if (u_lightEnabled != 0) {\n"
+    "        finalColor.rgb += v_light.rgb;\n"
+    "    }\n"
     "    gl_FragColor = finalColor;\n"
     "}\n";
 
@@ -376,11 +384,13 @@ bool OpenGLRenderer::Initialize(IWindowSystem* pWindow) {
     mPositionAttrib = g_gl.glGetAttribLocation(mProgram, "a_position");
     mColorAttrib = g_gl.glGetAttribLocation(mProgram, "a_color");
     mTexCoordAttrib = g_gl.glGetAttribLocation(mProgram, "a_texCoord");
+    mLightAttrib = g_gl.glGetAttribLocation(mProgram, "a_light");
     mProjUniform = g_gl.glGetUniformLocation(mProgram, "u_projMatrix");
     mTextureUniform = g_gl.glGetUniformLocation(mProgram, "u_texture");
     mUseTextureUniform = g_gl.glGetUniformLocation(mProgram, "u_useTexture");
     mBlendModeUniform = g_gl.glGetUniformLocation(mProgram, "u_blendMode");
     mAmbientLoc = g_gl.glGetUniformLocation(mProgram, "u_ambient");
+    mLightEnabledLoc = g_gl.glGetUniformLocation(mProgram, "u_lightEnabled");
 
     g_gl.glGenBuffers(1, &mVbo);
 
@@ -584,8 +594,8 @@ void OpenGLRenderer::DrawPrimitive(const HalVertex* verts, int count, unsigned i
         g_gl.glBindTexture(GL_TEXTURE_2D, 0);
     }
 
-    if (flags & 0x200) {
-        // Additive blending
+    if ((flags & 0x200) || (flags & kHalDrawCarOverlay)) {
+        // Additive blending (kHalDrawCarOverlay = car light overlay, see Bridge_gbh_DrawQuad)
         if (mBlendModeUniform >= 0) g_gl.glUniform1i(mBlendModeUniform, 2);
         g_gl.glEnable(GL_BLEND);
         g_gl.glBlendFunc(GL_SRC_ALPHA, GL_ONE);
@@ -607,7 +617,11 @@ void OpenGLRenderer::DrawPrimitive(const HalVertex* verts, int count, unsigned i
     }
 
     if (mAmbientLoc >= 0) {
-        g_gl.glUniform1f(mAmbientLoc, mAmbient);
+        // Car light overlay is the light itself, so it is not dimmed by ambient.
+        g_gl.glUniform1f(mAmbientLoc, (flags & kHalDrawCarOverlay) ? 1.0f : mAmbient);
+    }
+    if (mLightEnabledLoc >= 0) {
+        g_gl.glUniform1i(mLightEnabledLoc, (flags & kHalDrawPerVertexLit) ? 1 : 0);
     }
 
     g_gl.glBindBuffer(GL_ARRAY_BUFFER, mVbo);
@@ -625,6 +639,12 @@ void OpenGLRenderer::DrawPrimitive(const HalVertex* verts, int count, unsigned i
     g_gl.glEnableVertexAttribArray(static_cast<GLuint>(mTexCoordAttrib));
     g_gl.glVertexAttribPointer(static_cast<GLuint>(mTexCoordAttrib), 2, GL_FLOAT, 0, stride,
                                reinterpret_cast<const void*>(offsetof(HalVertex, u)));
+    if (mLightAttrib >= 0) {
+        // Per-vertex world-space light colour, packed as 0xFFRRGGBB in .spec.
+        g_gl.glEnableVertexAttribArray(static_cast<GLuint>(mLightAttrib));
+        g_gl.glVertexAttribPointer(static_cast<GLuint>(mLightAttrib), 4, GL_UNSIGNED_BYTE, 1, stride,
+                                   reinterpret_cast<const void*>(offsetof(HalVertex, spec)));
+    }
 
     g_gl.glDrawArrays(mode, 0, static_cast<GLsizei>(count));
 }

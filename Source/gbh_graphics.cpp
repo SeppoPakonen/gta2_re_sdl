@@ -12,9 +12,12 @@
 #include "gtx_0x106C.hpp"
 #include "fix16.hpp"
 #include "Camera.hpp"
+#include "TextureCache.hpp"
 #include <cstdint>
 #include <cstddef>
 #include <cstring>
+#include <cmath>
+#include <cstdlib>
 #include <vector>
 
 using gta2::hal::s32;
@@ -84,6 +87,8 @@ static s32 sNextBridgeImageIdx = 1;
 // Dynamic lighting state
 static f32 gGbhAmbient = 1.0f;
 static std::vector<SLight> gGbhWorldLights;
+// Global per-vertex light intensity scale (1/6 of full; was 1/3, too heavy).
+static f32 gGbhLightIntensityScale = 1.0f / 6.0f;
 static f32 gGbhCamMinX = 0.0f;
 static f32 gGbhCamMinY = 0.0f;
 static f32 gGbhCamMaxX = 0.0f;
@@ -292,6 +297,79 @@ static void Bridge_gbh_FreeImageTable() {
     sNextBridgeImageIdx = 1;
 }
 
+// Phase 2 dynamic lighting: per-vertex world-space lighting.
+//
+// The legacy projection (MapRenderer VertProjector) stores invZ in Vert.z and
+// the screen position in Vert.x/y, so the world position of each vertex can be
+// reconstructed here without touching any matched code:
+//   invZ = 1 / (camZ + (8 - wz))            -> wz = camZ + 8 - 1/invZ
+//   sx   = (wx - camX) * scale * invZ + cx  -> wx = camX + (sx - cx)/(scale*invZ)
+//   sy   = (wy - camY) * scale * invZ + cy  -> wy = camY + (sy - cy)/(scale*invZ)
+// We sum inverse-linear attenuation from gGbhWorldLights and pack the result
+// into Vert.spec (0xFFRRGGBB), which the renderer feeds to the shader as the
+// a_light attribute when the draw's "lit" flag (kHalDrawPerVertexLit) is set. Returns true
+// if at least one vertex received light (caller then sets the lit flag).
+static bool ComputeVertexLight(Vert* verts, int n) {
+    if (gGbhWorldLights.empty() || !gViewCamera_676978) {
+        return false;
+    }
+    Camera* pCam = gViewCamera_676978;
+    const f32 camX = pCam->field_98_cur_pos.field_0_x.ToFloat();
+    const f32 camY = pCam->field_98_cur_pos.field_4_y.ToFloat();
+    const f32 camZ = pCam->field_98_cur_pos.field_8_z.ToFloat();
+    const f32 scale = pCam->field_60_screen_scale.x.ToFloat();
+    const f32 centerX = static_cast<f32>(pCam->field_70_screen_px_center_x);
+    const f32 centerY = static_cast<f32>(pCam->field_74_screen_px_center_y);
+    if (scale <= 0.0f) {
+        return false;
+    }
+
+    bool any = false;
+    for (int i = 0; i < n; ++i) {
+        const f32 invZ = verts[i].z;
+        f32 lr = 0.0f, lg = 0.0f, lb = 0.0f;
+        if (invZ > 1e-6f) {
+            const f32 wx = camX + (verts[i].x - centerX) / (scale * invZ);
+            const f32 wy = camY + (verts[i].y - centerY) / (scale * invZ);
+            const f32 wz = camZ + 8.0f - 1.0f / invZ;
+            for (const SLight& wl : gGbhWorldLights) {
+                const f32 worldRadius = static_cast<f32>((wl.field_0 >> 8) & 0xFF) / 32.0f;
+                if (worldRadius <= 0.0f) {
+                    continue;
+                }
+                const f32 dx = wx - wl.field_4_x;
+                const f32 dy = wy - wl.field_8_y;
+                const f32 dz = wz - wl.field_C_z;
+                f32 att = 1.0f - std::sqrt(dx * dx + dy * dy + dz * dz) / worldRadius;
+                if (att <= 0.0f) {
+                    continue;
+                }
+                att = att * att; // ^2 falloff -> localized pools
+                const f32 contrib = att * (static_cast<f32>(wl.field_0 & 0xFF) / 255.0f) * gGbhLightIntensityScale;
+                const u32 col = wl.field_10_colour;
+                lr += contrib * static_cast<f32>((col >> 16) & 0xFF);
+                lg += contrib * static_cast<f32>((col >> 8) & 0xFF);
+                lb += contrib * static_cast<f32>(col & 0xFF);
+                any = true;
+            }
+        }
+        u32 r = lr > 255.0f ? 255u : static_cast<u32>(lr);
+        u32 g = lg > 255.0f ? 255u : static_cast<u32>(lg);
+        u32 b = lb > 255.0f ? 255u : static_cast<u32>(lb);
+        verts[i].spec = 0xFF000000u | (r << 16) | (g << 8) | b;
+    }
+    return any;
+}
+
+// True if pTexture is one of the car damage textures. The car light overlay is drawn from one.
+static bool IsCarDamageTexture(const STexture* pTexture) {
+    if (!pTexture || !gTextureCache_15D8_705064) return false;
+    for (STexture* pCarTex : gTextureCache_15D8_705064->field_1004_car_damage_textures) {
+        if (pCarTex == pTexture) return true;
+    }
+    return false;
+}
+
 static void Bridge_gbh_DrawQuad(s32 flags, STexture* pTexture, Vert* pVerts, s32 baseColour) {
     gta2::hal::IRenderer* pRenderer = gta2::hal::GetHal().pRenderer;
     if (!pRenderer || !pVerts) return;
@@ -304,9 +382,20 @@ static void Bridge_gbh_DrawQuad(s32 flags, STexture* pTexture, Vert* pVerts, s32
             quadVerts[i].diff = diff;
         }
     }
+    u32 drawFlags = static_cast<u32>(flags);
+    // Car headlight/taillight overlay: Sprite::Draw_59EFF0 (matched, so its literal stays)
+    // re-draws the light pixels with flag 128, from a car damage texture, and only when dusk
+    // lighting is on. Other 0x80 draws (noon sprites, HUD/GUI at dusk) must not match, so the
+    // texture test is what identifies the overlay. Draw these additively and unlit.
+    EXTERN_GLOBAL(char_type, gLighting_626A09);
+    if (flags == 0x80 && gLighting_626A09 && IsCarDamageTexture(pTexture)) {
+        drawFlags |= gta2::hal::kHalDrawCarOverlay;
+    } else if (ComputeVertexLight(quadVerts, 4)) {
+        drawFlags |= gta2::hal::kHalDrawPerVertexLit; // lit: shader adds per-vertex light
+    }
     pRenderer->DrawQuad(reinterpret_cast<const gta2::hal::HalVertex*>(quadVerts),
                         Bridge_TextureHandle(pTexture),
-                        static_cast<u32>(flags),
+                        drawFlags,
                         static_cast<u32>(baseColour));
 }
 
@@ -395,9 +484,14 @@ static s32 Bridge_gbh_DrawTilePart(u32 flags, STexture* pTexture, Vert* pData, s
         }
     }
 
+    u32 drawFlags = oldFlags;
+    if (ComputeVertexLight(tileVerts, 4)) {
+        drawFlags |= gta2::hal::kHalDrawPerVertexLit;
+    }
+
     pRenderer->DrawQuad(reinterpret_cast<const gta2::hal::HalVertex*>(tileVerts),
                         Bridge_TextureHandle(pTexture),
-                        oldFlags,
+                        drawFlags,
                         static_cast<u32>(diffuseColour));
     return 0;
 }
@@ -418,9 +512,13 @@ static void Bridge_gbh_DrawTriangle(s32 triFlags, STexture* pTexture, Vert* pVer
             triVerts[i].diff = diff;
         }
     }
+    u32 drawFlags = static_cast<u32>(triFlags);
+    if (ComputeVertexLight(triVerts, 3)) {
+        drawFlags |= gta2::hal::kHalDrawPerVertexLit;
+    }
     pRenderer->DrawTriangle(reinterpret_cast<const gta2::hal::HalVertex*>(triVerts),
                             Bridge_TextureHandle(pTexture),
-                            static_cast<u32>(triFlags),
+                            drawFlags,
                             static_cast<u32>(diffuseColour));
 }
 
@@ -471,7 +569,12 @@ static void Bridge_gbh_EndScene() {
         }
 
         if (!halLights.empty()) {
-            pRenderer->DrawLights(halLights.data(), halLights.size());
+            // Phase 2 lights geometry per-vertex (a_light); the Phase 1 screen-space
+            // additive overlay is kept behind an env flag for comparison, off by
+            // default so the two lighting models don't double-count.
+            if (std::getenv("GTA2_SCREEN_LIGHTS")) {
+                pRenderer->DrawLights(halLights.data(), halLights.size());
+            }
         }
         gGbhWorldLights.clear();
     }

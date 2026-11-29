@@ -129,6 +129,8 @@ All platform subsystems are abstracted behind modern pure-virtual interfaces in 
 - `IInputBackend`: SDL scancode to DirectInput DIK mapping and analog controller handling.
 - `IFileSystem`: Case-insensitive VFS path resolver with automatic search path discovery.
 
+Dusk/noon lighting (per-vertex world lights, ambient, `--noon`/`--dusk`) is described in [`docs/dynamic_lighting.md`](docs/dynamic_lighting.md).
+
 ---
 
 ## 📜 Legacy Byte-Matching Target (Deprecated)
