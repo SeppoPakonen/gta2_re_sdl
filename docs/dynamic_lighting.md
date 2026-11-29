@@ -58,8 +58,8 @@ Each light contributes `attenuation * (intensity / 255) * gGbhLightIntensityScal
 
 ## Not yet implemented
 
-The player's cigarette ember. No original glow code has been found in `Source/` yet. Tracked as
-plan task 06-08 in the external plan folder `06-graphics-renderer/06-dynamic-lighting-ambient.md`.
+The player's cigarette ember is not implemented. It was skipped at the user's request, and the original
+mechanism was not investigated. `ParticleManager::SpawnCigaretteSmokePuff_5406B0` is the smoke puff only.
 
 Car headlights and taillights are done (task 06-07), confirmed on screen at dusk. They are gated by
 the texture test in `Bridge_gbh_DrawQuad`, so if they stop showing, check that the overlay draw still
